@@ -155,7 +155,7 @@
   var INTRO = {
     sport: ['Sport', 'Bouge <span>bien</span>', 'Échauffements, muscu, circuits chronométrés et course à pied.'],
     soins: ['Soins · tendinites', 'Rééduc <span>pas à pas</span>', 'Mobilité, renforcement doux et étirements · régularité avant intensité.'],
-    relax: ['Relax · étirements & récup', 'Respire, <span>relâche</span>', 'Des routines pour chaque moment de la journée, par zone, et pour bien récupérer.']
+    relax: ['Relax · étirements & récup', 'Respire, <span>relâche</span>', 'Des routines pour chaque moment de la journée, par zone, du souffle et de quoi bien récupérer.']
   };
   function ecranCategorie(cat) {
     var t = INTRO[cat.id];
