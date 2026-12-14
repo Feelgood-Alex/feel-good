@@ -785,8 +785,8 @@
     var autreAppli = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|LinkedInApp|Twitter|GSA\//i.test(UA);
     var etapes = estIOS ? [
       'Touche <b>Partager</b> <i class="partager"></i> ' + (estIPad ? 'en haut' : 'en bas') + ' de l\'écran.',
-      'Fais défiler et touche <b>« Sur l\'écran d\'accueil »</b>.',
-      'Touche <b>« Ajouter »</b> en haut à droite. L\'icône Feel Good apparaît sur ton écran.'
+      'Touche <b>« Afficher plus »</b> (ou <b>« Plus »</b>) dans la liste des actions : « Sur l\'écran d\'accueil » s\'y cache.',
+      'Touche <b>« Sur l\'écran d\'accueil »</b>, puis <b>« Ajouter »</b> en haut à droite. L\'icône Feel Good apparaît sur ton écran.'
     ] : [
       'Ouvre le menu <b>⋮</b> de ton navigateur.',
       'Touche <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.',
