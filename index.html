@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1A4A">
+<title>Feel Good</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B1A4A'/%3E%3Cpath d='M22 -4L30 -4L14 68L6 68Z' fill='%23FFC400'/%3E%3Cpath d='M36 -4L44 -4L28 68L20 68Z' fill='%23FF3D8B'/%3E%3Cpath d='M50 -4L58 -4L42 68L34 68Z' fill='%232EE07A'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Feel Good">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-cat="">
+
+<div class="app">
+  <!-- Colonne de gauche (fenêtre large) : toutes les fiches à portée de clic -->
+  <aside class="cote" id="cote" aria-label="Fiches"></aside>
+
+  <div class="principal">
+    <header class="barre">
+      <button type="button" class="barre-btn" id="retour" aria-label="Retour" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg>
+      </button>
+      <div class="barre-titre" id="barre-titre">Feel Good</div>
+      <button type="button" class="barre-btn" id="imprimer" aria-label="Imprimer cette fiche" title="Imprimer (⌘P)" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3H17V9M7 17H4V10H20V17H17M7 14H17V21H7Z"/></svg>
+      </button>
+    </header>
+    <main id="vue" tabindex="-1"></main>
+  </div>
+</div>
+
+<!-- Onglets du bas (fenêtre étroite) -->
+<nav class="onglets" aria-label="Catégories">
+  <a href="#/" data-onglet="accueil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11L12 4L20 11V20H14V14H10V20H4Z"/></svg><span>Accueil</span></a>
+  <a href="#/sport" data-onglet="sport"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V15M6 6V18M18 6V18M21 9V15M6 12H18"/></svg><span>Sport</span></a>
+  <a href="#/soins" data-onglet="soins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.5A4 4 0 0 1 12 7A4 4 0 0 1 20 9.5C20 15 12 20 12 20ZM9 12H11L12 10L13.5 14L14.5 12H16"/></svg><span>Soins</span></a>
+  <a href="#/relax" data-onglet="relax"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5A6 6 0 0 0 19 14.5Z"/></svg><span>Relax</span></a>
+</nav>
+
+<dialog class="feuille" id="feuille" aria-labelledby="feuille-titre"></dialog>
+<dialog class="feuille reglage" id="reglage" aria-labelledby="reglage-titre"></dialog>
+<dialog class="seance" id="seance" aria-label="Séance guidée"></dialog>
+
+<script src="src/fiches.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
