@@ -84,6 +84,7 @@
     son: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9H8L13 5V19L8 15H4ZM16.5 8.5A5 5 0 0 1 16.5 15.5M19 6A8.5 8.5 0 0 1 19 18"/></svg>',
     muet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9H8L13 5V19L8 15H4ZM17 9L22 15M22 9L17 15"/></svg>',
     x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg>',
+    pdf: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3H14L19 8V21H7ZM14 3V8H19M10 13H16M10 17H16"/></svg>',
     chrono: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9V13L15 15M9 2H15"/></svg>'
   };
 
@@ -134,7 +135,7 @@
 
   function ecranAccueil() {
     var faits = faitsDuJour().length, sug = suggestion(), der = lireStore().derniere;
-    var h = '<div class="ecran">' + aideInstallation() +
+    var h = '<div class="ecran">' +
       hero('Sport · Soins · Relax', 'Feel <span>Good</span>', 'Choisis une fiche, touche un exercice pour le voir en grand, ou lance la séance guidée : le minuteur s\'occupe du rythme.');
     h += '<div class="duo">' +
       '<div><div class="mini-titre">' + sug.quand + '</div>' + carteFiche(D.fiches[sug.id], true) + '</div>' +
@@ -174,7 +175,8 @@
       return '<button type="button" class="chip" data-aller="' + i + '">' + esc(t.textContent.trim().toLowerCase()) + '</button>';
     }).join('');
     return '<div class="outils"><div class="outils-in">' +
-      '<button type="button" class="btn-seance" data-act="seance">' + ICO.play + '<span>Séance guidée</span><small>' + etiquetteSeance(f) + '</small></button>' +
+      '<div class="outils-btns"><button type="button" class="btn-seance" data-act="seance">' + ICO.play + '<span>Séance guidée</span><small>' + etiquetteSeance(f) + '</small></button>' +
+      '<button type="button" class="btn-pdf" data-act="pdf" title="Imprimer ou enregistrer la fiche en PDF A4 (recto verso)">' + ICO.pdf + '<span>PDF A4</span></button></div>' +
       '<div class="chips" aria-label="Aller à la section">' + chips + '</div></div></div>' +
       '<div class="fiche-page"><div class="fiche">' + f.html + '</div></div>';
   }
@@ -722,6 +724,7 @@
   vue.addEventListener('click', function (e) {
     var a = e.target.closest('[data-act="seance"]');
     if (a && courant) { ouvrirReglage(); return; }
+    if (e.target.closest('[data-act="pdf"]')) { imprimer(); return; }
     var c = e.target.closest('[data-aller]');
     if (c) {
       var cible = vue.querySelectorAll('.fiche .sec')[+c.dataset.aller];
@@ -753,23 +756,55 @@
   window.addEventListener('hashchange', function () {
     if (majPrete && !dlgSeance.open) { majPrete = false; location.reload(); }
   });
-  // Sur iPhone dans Safari : explique comment l'ajouter à l'écran d'accueil (une fois, refermable).
-  function aideInstallation() {
-    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var installee = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-    var vu = false;
-    try { vu = localStorage.getItem('feel-good-aide') === '1'; } catch (e) { /* rien */ }
-    if (!ios || installee || vu || pont) return '';
-    return '<div class="aide-install"><div><b>Installe Feel Good sur ton iPhone</b>' +
-      'Touche <span class="partager" aria-label="Partager"></span> en bas de Safari, puis « Sur l\'écran d\'accueil ». L\'app marchera même sans réseau.</div>' +
-      '<button type="button" data-act="aide-ok" aria-label="Fermer">' + ICO.x + '</button></div>';
+  // Bouton « Installer » de la barre : met l'icône de l'app sur l'écran d'accueil.
+  // Android et Chrome le font d'un seul toucher ; Apple ne le permet pas aux sites sur iPhone :
+  // le bouton ouvre alors un guide en trois gestes (Partager, Sur l'écran d'accueil, Ajouter).
+  var btnInstaller = $('installer'), dlgInstall = $('installation'), invite = null;
+  var UA = navigator.userAgent;
+  var estIPad = /iPad/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var estIOS = /iPhone|iPod/.test(UA) || estIPad;
+  function estInstallee() {
+    return !!window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   }
-  vue.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-act="aide-ok"]');
-    if (!b) return;
-    try { localStorage.setItem('feel-good-aide', '1'); } catch (err) { /* rien */ }
-    b.parentNode.remove();
+  function majBoutonInstaller() {
+    btnInstaller.hidden = !(!pont && /^https?:$/.test(location.protocol) && !estInstallee() &&
+      (estIOS || !!invite || navigator.maxTouchPoints > 0));
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); invite = e; majBoutonInstaller(); });
+  window.addEventListener('appinstalled', function () { invite = null; majBoutonInstaller(); });
+  btnInstaller.addEventListener('click', function () {
+    if (invite) {
+      var i = invite; invite = null;
+      i.prompt();
+      i.userChoice.then(majBoutonInstaller, majBoutonInstaller);
+      return;
+    }
+    guideInstallation();
   });
+  function guideInstallation() {
+    var autreAppli = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|LinkedInApp|Twitter|GSA\//i.test(UA);
+    var etapes = estIOS ? [
+      'Touche <b>Partager</b> <i class="partager"></i> ' + (estIPad ? 'en haut' : 'en bas') + ' de l\'écran.',
+      'Fais défiler et touche <b>« Sur l\'écran d\'accueil »</b>.',
+      'Touche <b>« Ajouter »</b> en haut à droite. L\'icône Feel Good apparaît sur ton écran.'
+    ] : [
+      'Ouvre le menu <b>⋮</b> de ton navigateur.',
+      'Touche <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.',
+      'Confirme : l\'icône Feel Good apparaît sur ton écran.'
+    ];
+    dlgInstall.innerHTML = '<div class="f-corps"><div class="f-haut"><span class="f-ou">Installer l\'app</span>' +
+      '<button type="button" class="f-fermer" data-i="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
+      '<h2 class="f-titre" id="installation-titre">Feel Good sur ton écran d\'accueil</h2>' +
+      '<ol class="etapes">' + etapes.map(function (t, k) { return '<li><span>' + (k + 1) + '</span><div>' + t + '</div></li>'; }).join('') + '</ol>' +
+      (autreAppli && estIOS ? '<p class="note">Ce lien s\'est ouvert dans une autre app (Messenger, Instagram…) : touche d\'abord <b>« Ouvrir dans Safari »</b> (menu ⋯ ou icône boussole), puis refais ces gestes.</p>' : '') +
+      '<p class="note">Une fois installée, l\'app s\'ouvre en plein écran et marche même sans réseau.</p>' +
+      (estIOS && !estIPad ? '<div class="fleche-bas" aria-hidden="true">↓</div>' : '') + '</div>';
+    dlgInstall.showModal();
+  }
+  dlgInstall.addEventListener('click', function (e) {
+    if (e.target === dlgInstall || e.target.closest('[data-i="fermer"]')) dlgInstall.close();
+  });
+  majBoutonInstaller();
 
   dessinerCote();
   window.addEventListener('hashchange', route);

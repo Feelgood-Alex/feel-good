@@ -323,7 +323,7 @@ a.tuile:hover{color:var(--nuit);transform:translateY(-2px);box-shadow:0 8px 20px
 .sc-bravo .btn{min-width:200px;border-color:var(--acc);background:var(--acc);color:var(--nuit)}
 
 /* ---------- 7. Petits écrans ---------- */
-@media (max-width:760px){
+@media screen and (max-width:760px){
   .sc-corps{grid-template-columns:minmax(0,1fr);gap:14px;align-content:start;overflow:auto}
   .sc-dessin{justify-self:center;width:min(100%,240px)}
   .sc-info{align-items:center;text-align:center}
@@ -333,14 +333,17 @@ a.tuile:hover{color:var(--nuit);transform:translateY(-2px);box-shadow:0 8px 20px
   .sc-bas{flex-direction:column}
   .sc-suiv{text-align:center}
   .outils-in{flex-direction:column;align-items:stretch;gap:8px}
-  .btn-seance{justify-content:center}
+  .outils-btns{width:100%}
+  .btn-seance{flex:1;justify-content:center;white-space:nowrap;font-size:17px;padding:0 10px 0 8px;gap:6px}
+  .btn-seance small{display:none}
+  .btn-pdf{justify-content:center;white-space:nowrap}
 }
-@media (max-width:700px){
+@media screen and (max-width:700px){
   .fiche [style*="repeat(4"]{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
   .fiche [style*="repeat(3"]{grid-template-columns:minmax(0,1fr) !important}
   .fiche .cardv{flex-direction:row}
 }
-@media (max-width:640px){
+@media screen and (max-width:640px){
   .fiche [style*="repeat(2"]{grid-template-columns:minmax(0,1fr) !important;row-gap:14px !important}
   .fiche .sec{flex-wrap:wrap;row-gap:6px}
   .fiche .meta{white-space:normal}
@@ -359,16 +362,28 @@ a.tuile:hover{color:var(--nuit);transform:translateY(-2px);box-shadow:0 8px 20px
   .liste,.duo{grid-template-columns:minmax(0,1fr)}
 }
 
-/* ---------- Version iPhone ---------- */
-.aide-install{display:flex;align-items:flex-start;gap:10px;background:#fff;border:2px solid var(--nuit);border-left:8px solid #FF3D8B;border-radius:12px;padding:10px 8px 10px 14px;font-size:13px;line-height:1.45;color:var(--texte)}
-.aide-install>div{flex:1}
-.aide-install b{display:block;font-family:var(--bc);font-style:italic;font-weight:900;font-size:19px;text-transform:uppercase;color:var(--nuit)}
-.aide-install button{flex:none;width:40px;height:40px;border:0;border-radius:10px;background:var(--pale);cursor:pointer;display:flex;align-items:center;justify-content:center}
-.aide-install button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+/* ---------- Version iPhone : installation, PDF ---------- */
+.barre-install{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 9px;border:0;border-radius:18px;cursor:pointer;
+  background:var(--acc);color:var(--nuit);font-family:var(--bc);font-weight:900;font-style:italic;font-size:16px;letter-spacing:.5px;text-transform:uppercase;
+  animation:pulse 2.6s ease-in-out 3}
+.barre-install svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}50%{box-shadow:0 0 0 6px rgba(255,255,255,.25)}}
+.etapes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.etapes li{display:flex;align-items:center;gap:12px;background:var(--pale);border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.45;color:var(--texte)}
+.etapes li>span{flex:none;width:34px;height:34px;border-radius:8px;background:var(--nuit);color:var(--acc);display:flex;align-items:center;justify-content:center;
+  font-family:var(--bc);font-style:italic;font-weight:900;font-size:20px}
+.note{margin:0;font-size:13px;line-height:1.5;color:var(--gris)}
+.fleche-bas{align-self:center;font-family:var(--bc);font-weight:900;font-size:44px;line-height:1;color:var(--a2);animation:rebond 1.1s ease-in-out infinite}
+@keyframes rebond{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
 .partager{display:inline-block;width:16px;height:18px;vertical-align:-3px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 1V12M4.5 4.5L8 1L11.5 4.5M5 8H2V19H14V8H11' fill='none' stroke='%231F4BFF' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.outils-btns{flex:none;display:flex;gap:8px}
+.btn-pdf{flex:none;display:flex;align-items:center;gap:7px;min-height:46px;padding:0 14px 0 11px;border:2px solid var(--nuit);border-radius:12px;cursor:pointer;background:#fff;color:var(--nuit);
+  font-family:var(--bc);font-weight:900;font-style:italic;font-size:18px;letter-spacing:.5px;text-transform:uppercase}
+.btn-pdf svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn-pdf:hover{background:var(--pale)}
 /* Écran tactile : pas d'impression, pas d'effet de survol qui reste collé */
 @media (hover:none){
-  #imprimer{display:none !important}
+  #imprimer{display:none !important}   /* sur téléphone : le bouton « PDF A4 » de la fiche suffit */
   a.tuile:hover{transform:none;box-shadow:none}
 }
 .barre,.onglets,.outils,.seance{-webkit-user-select:none;user-select:none}
@@ -377,10 +392,17 @@ html{-webkit-tap-highlight-color:transparent}
 /* ---------- 8. Impression : la fiche seule, comme sur le design A4 ---------- */
 @media print{
   @page{size:A4;margin:10mm}
-  body{background:#fff;padding:0}
+  /* Les couleurs de la catégorie (jaune, rose, vert…) viennent des mêmes variables que l'écran : le PDF suit les évolutions du site */
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff;padding:0;min-height:0}
+  .app{display:block}
   .cote,.barre,.onglets,.outils,.feuille,.seance{display:none !important}
   .fiche-page{max-width:none;padding:0}
-  .fiche-part+.fiche-part{break-before:page;margin-top:0}
+  .fiche-part{break-inside:auto}
+  .fiche-part+.fiche-part{break-before:page;margin-top:0}   /* verso sur la page suivante (recto verso) */
+  .fiche .card,.fiche .cardv,.fiche .mini,.fiche .rc,.fiche .lvl,.fiche .sec{break-inside:avoid}
+  .fiche .sec{break-after:avoid}
+  .fiche .ex{cursor:auto}
   .fiche .ex.fait{box-shadow:none}
   .fiche .ex.fait .pic::after,.fiche .ex.fait .mpic::after{display:none}
 }

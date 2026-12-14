@@ -28,6 +28,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg>
       </button>
       <div class="barre-titre" id="barre-titre">Feel Good</div>
+      <button type="button" class="barre-install" id="installer" hidden title="Ajouter l'icône Feel Good sur l'écran d'accueil">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V15M7.5 10.5L12 15L16.5 10.5M5 19H19"/></svg><span>Installer</span>
+      </button>
       <button type="button" class="barre-btn" id="imprimer" aria-label="Imprimer cette fiche" title="Imprimer (⌘P)" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3H17V9M7 17H4V10H20V17H17M7 14H17V21H7Z"/></svg>
       </button>
@@ -46,6 +49,7 @@
 
 <dialog class="feuille" id="feuille" aria-labelledby="feuille-titre"></dialog>
 <dialog class="feuille reglage" id="reglage" aria-labelledby="reglage-titre"></dialog>
+<dialog class="feuille" id="installation" aria-labelledby="installation-titre"></dialog>
 <dialog class="seance" id="seance" aria-label="Séance guidée"></dialog>
 
 <script src="src/fiches.js"></script>
