@@ -788,15 +788,15 @@
       'Touche <b>« Afficher plus »</b> (ou <b>« Plus »</b>) dans la liste des actions : « Sur l\'écran d\'accueil » s\'y cache.',
       'Touche <b>« Sur l\'écran d\'accueil »</b>, puis <b>« Ajouter »</b> en haut à droite. L\'icône Feel Good apparaît sur ton écran.'
     ] : [
-      'Ouvre le menu <b>⋮</b> de ton navigateur.',
-      'Touche <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b>.',
+      'Ouvre le menu <b>⋮</b> de ton navigateur (Samsung Internet : le menu <b>≡</b>).',
+      'Touche <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b> (Samsung Internet : « Ajouter la page à », puis « Écran d\'accueil »).',
       'Confirme : l\'icône Feel Good apparaît sur ton écran.'
     ];
     dlgInstall.innerHTML = '<div class="f-corps"><div class="f-haut"><span class="f-ou">Installer l\'app</span>' +
       '<button type="button" class="f-fermer" data-i="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
       '<h2 class="f-titre" id="installation-titre">Feel Good sur ton écran d\'accueil</h2>' +
       '<ol class="etapes">' + etapes.map(function (t, k) { return '<li><span>' + (k + 1) + '</span><div>' + t + '</div></li>'; }).join('') + '</ol>' +
-      (autreAppli && estIOS ? '<p class="note">Ce lien s\'est ouvert dans une autre app (Messenger, Instagram…) : touche d\'abord <b>« Ouvrir dans Safari »</b> (menu ⋯ ou icône boussole), puis refais ces gestes.</p>' : '') +
+      (autreAppli ? '<p class="note">Ce lien s\'est ouvert dans une autre app (Messenger, Instagram…) : touche d\'abord <b>« Ouvrir dans ' + (estIOS ? 'Safari' : 'Chrome') + ' »</b> (menu ⋯ ou ⋮), puis refais ces gestes.</p>' : '') +
       '<p class="note">Une fois installée, l\'app s\'ouvre en plein écran et marche même sans réseau.</p>' +
       (estIOS && !estIPad ? '<div class="fleche-bas" aria-hidden="true">↓</div>' : '') + '</div>';
     dlgInstall.showModal();
