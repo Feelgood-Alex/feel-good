@@ -10,7 +10,7 @@
   var vue = $('vue'), cote = $('cote'), titreBarre = $('barre-titre'), btnRetour = $('retour'), btnImprimer = $('imprimer');
   var feuille = $('feuille'), reglage = $('reglage'), dlgSeance = $('seance');
   var pont = window.webkit && window.webkit.messageHandlers;   // app Mac
-  var NOMS_CAT = { sport: 'Sport', soins: 'Soins', relax: 'Relax' };
+  var NOMS_CAT = { sport: 'Sport', soins: 'Soins', etirements: 'Étirements', relax: 'Relax' };
 
   // ---------- 1. Suivi « fait aujourd'hui » et réglages ----------
   // App Mac : suivi.json injecté dans window.__SUIVI__ et réécrit par le pont « sauvegarde ».
@@ -49,7 +49,7 @@
   }
   function reglages() {
     var r = lireStore().reglages;
-    return { bips: r.bips !== false, voix: !!r.voix, tic: !!r.tic, prepa: r.prepa || 10 };
+    return { bips: r.bips !== false, voix: !!r.voix, tic: !!r.tic, prepa: r.prepa || 10, voixGenre: r.voixGenre || 'f', voixNom: r.voixNom || '', vitesse: r.vitesse || 1, decrire: r.decrire !== false };
   }
   function enregistrerReglages(r) { var s = lireStore(); s.reglages = r; ecrireStore(s); }
   function memoriserDerniere(id) { var s = lireStore(); if (s.derniere !== id) { s.derniere = id; ecrireStore(s); } }
@@ -76,7 +76,14 @@
   var ICO = {
     sport: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 15V25M10 10V30M30 10V30M35 15V25M10 20H30"/></svg>',
     soins: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 33S7 25 7 15.5A6.5 6.5 0 0 1 20 12A6.5 6.5 0 0 1 33 15.5C33 25 20 33 20 33ZM13 20H17L19 16L22 24L24 20H27"/></svg>',
-    relax: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M31 24A12 12 0 1 1 16 9A9.5 9.5 0 0 0 31 24Z"/></svg>',
+    etirements: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="9" r="3.5"/><path d="M20 14V25M8 18L20 14L32 18M20 25L13 35M20 25L27 35"/></svg>',
+    relax: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 15H22A5 5 0 1 0 17 10M5 25H27A5 5 0 1 1 22 30M5 20H13"/></svg>',
+    plan: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20V20H4ZM4 11H20M8 4V8M16 4V8M9 15L11 17L15 13"/></svg>',
+    gauche: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19"/></svg>',
+    droite: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg>',
+    maison: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11L12 4L20 11V20H14V14H10V20H4Z"/></svg>',
+    loupe: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16L21 21"/></svg>',
+    telecharger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V15M7.5 10.5L12 15L16.5 10.5M5 19H19"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L19 12L8 19Z" fill="currentColor" stroke="none"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5V19M16 5V19"/></svg>',
     prec: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L10 12L18 18ZM6 6V18"/></svg>',
@@ -99,20 +106,25 @@
   }
   function faitsFiche(id) { return faitsDuJour().filter(function (c) { return c.indexOf(id + '/') === 0; }).length; }
 
-  function dessinerCote() {
-    var h = '<a class="marque" href="#/"><span>FEEL</span> <b>GOOD</b></a>';
+  function dessinerCote(actif) {
+    // Une seule catégorie est dépliée (celle où l'on est) : la colonne reste courte.
+    var h = '<a class="marque" href="#/"><span>FEEL</span> <b>GOOD</b></a>' +
+      '<div class="cote-outils"><button type="button" class="cote-rech" data-c="recherche">' + ICO.loupe + '<span>Rechercher</span></button>' +
+      '<a class="cote-plan" href="#/planning" data-onglet="planning">' + ICO.plan + '<span>Planning</span></a></div>';
     D.categories.forEach(function (c) {
-      h += '<div class="cote-cat" data-cat="' + c.id + '"><a class="cote-titre" href="#/' + c.id + '">' + ICO[c.id] + '<span>' + c.nom + '</span></a>';
-      c.groupes.forEach(function (g) {
+      var ouvert = c.id === actif, n = fichesDe(c).length;
+      h += '<div class="cote-cat' + (ouvert ? ' ouvert' : '') + '" data-cat="' + c.id + '"><a class="cote-titre" href="#/' + c.id + '">' + ICO[c.id] + '<span>' + c.nom + '</span><em>' + n + '</em><i class="cote-fl" aria-hidden="true"></i></a>';
+      if (ouvert) c.groupes.forEach(function (g) {
         h += '<div class="cote-groupe">' + esc(g.nom) + '</div>';
         g.fiches.forEach(function (id) {
-          h += '<a class="cote-fiche" href="#/fiche/' + id + '" data-fiche="' + id + '">' + esc(D.fiches[id].nom) + '</a>';
+          h += '<a class="cote-fiche" href="#/fiche/' + id + '" data-fiche="' + id + '">' + esc(D.fiches[id].nom) + '<small>' + D.fiches[id].exos + '</small></a>';
         });
       });
       h += '</div>';
     });
     cote.innerHTML = h;
   }
+  cote.addEventListener('click', function (e) { if (e.target.closest('[data-c="recherche"]')) ouvrirRecherche(); });
 
   // ---------- 4. Écrans ----------
   function suggestion() {
@@ -136,11 +148,15 @@
   function ecranAccueil() {
     var faits = faitsDuJour().length, sug = suggestion(), der = lireStore().derniere;
     var h = '<div class="ecran">' +
-      hero('Sport · Soins · Relax', 'Feel <span>Good</span>', 'Choisis une fiche, touche un exercice pour le voir en grand, ou lance la séance guidée : le minuteur s\'occupe du rythme.');
+      hero('Sport · Soins · Étirements · Relax', 'Feel <span>Good</span>', 'Choisis une fiche, touche un exercice pour le voir en grand, ou lance la séance guidée : le minuteur s\'occupe du rythme.');
     h += '<div class="duo">' +
       '<div><div class="mini-titre">' + sug.quand + '</div>' + carteFiche(D.fiches[sug.id], true) + '</div>' +
       (der && D.fiches[der] && der !== sug.id ? '<div><div class="mini-titre">Reprendre</div>' + carteFiche(D.fiches[der], true) + '</div>' : '') +
       '</div>';
+    var auj = lirePlan().plan.seances[jour()] || [];
+    h += '<a class="tuile tuile-plan" href="#/planning"><div class="tuile-ico">' + ICO.plan + '</div><div><div class="tuile-nom">Planning</div><div class="tuile-accroche">' +
+      (auj.length ? 'Aujourd\'hui : ' + auj.map(function (x) { return (x.fait ? '✓ ' : '') + (D.fiches[x.f] ? esc(D.fiches[x.f].nom) : ''); }).join(', ') : 'Programme tes séances ou laisse-toi guider') +
+      '</div></div><span class="chevron" aria-hidden="true"></span></a>';
     h += '<div class="tuiles">' + D.categories.map(function (c) {
       var ids = fichesDe(c);
       return '<a class="tuile" data-cat="' + c.id + '" href="#/' + c.id + '"><div class="tuile-ico">' + ICO[c.id] + '</div>' +
@@ -155,7 +171,8 @@
   var INTRO = {
     sport: ['Sport', 'Bouge <span>bien</span>', 'Échauffements, muscu, circuits chronométrés et course à pied.'],
     soins: ['Soins · tendinites', 'Rééduc <span>pas à pas</span>', 'Mobilité, renforcement doux et étirements · régularité avant intensité.'],
-    relax: ['Relax · étirements & récup', 'Respire, <span>relâche</span>', 'Des routines pour chaque moment de la journée, par zone, du souffle et de quoi bien récupérer.']
+    etirements: ['Étirements', 'Gagne en <span>souplesse</span>', 'Des routines pour chaque moment de la journée, par zone du corps, et pour bien récupérer après l\'effort.'],
+    relax: ['Relax · respiration', 'Respire, <span>relâche</span>', 'Calmer le stress, mieux dormir, travailler son souffle de sportif ou d\'apnéiste.']
   };
   function ecranCategorie(cat) {
     var t = INTRO[cat.id];
@@ -409,8 +426,10 @@
     // Sons
     h += '<div class="rg-bloc"><div class="rg-lab">Sons</div><div class="bascules">' +
       bascule('bips', 'Bips', 'décompte 3-2-1 et changements', r.bips) +
-      bascule('voix', 'Voix', 'annonce l\'exercice suivant', r.voix) +
-      bascule('tic', 'Tic-tac', 'une pulsation par seconde pendant l\'effort', r.tic) + '</div></div>';
+      bascule('voix', 'Voix', 'annonce l\'exercice et le décompte', r.voix) +
+      bascule('decrire', 'Décrire l\'exercice', 'lit la description une fois, au premier passage', r.decrire) +
+      bascule('tic', 'Tic-tac', 'une pulsation par seconde pendant l\'effort', r.tic) + '</div>' +
+      '<button type="button" class="lien" data-r="voixchoix">Choisir la voix (féminine ou masculine)…</button></div>';
     var E = construireEtapes(f, choisis(), { prepa: r.prepa, tours: prep.tours, repos: prep.repos });
     var n = choisis().length;
     h += '<div class="rg-pied"><div class="rg-total">' + (n ? '≈ ' + duree(dureeEstimee(E)) + '<small>' + pluriel(n, 'exercice') + '</small>' : '<small>Choisis au moins un exercice</small>') + '</div>' +
@@ -439,6 +458,7 @@
     else if (a === 'repos') prep.repos = +b.dataset.v;
     else if (a === 'tout') { prep.exos.forEach(function (x, i) { prep.choix[i] = true; }); prep.niveau = ''; }
     else if (a === 'rien') { prep.choix = {}; prep.niveau = ''; }
+    else if (a === 'voixchoix') { ouvrirVoix(); return; }
     else if (a === 'go') { reglage.close(); demarrer(); return; }
     dessinerReglage();
   });
@@ -472,17 +492,6 @@
     repos: function () { this.bip(523, 0.3, 0.25); },
     fin: function () { [0, 0.18, 0.36].forEach(function (q, i) { son.bip([784, 988, 1319][i], 0.22, 0.3, q); }); }
   };
-  function parler(texte) {
-    if (!reglages().voix || !window.speechSynthesis) return;
-    try {
-      speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(texte);
-      u.lang = 'fr-FR'; u.rate = 1.05;
-      var v = speechSynthesis.getVoices().filter(function (v) { return /^fr/i.test(v.lang); })[0];
-      if (v) u.voice = v;
-      speechSynthesis.speak(u);
-    } catch (e) { /* voix indisponible */ }
-  }
   function eveil(on) {   // empêche la mise en veille de l'écran pendant la séance
     if (pont && pont.eveil) { pont.eveil.postMessage(on ? 'on' : 'off'); return; }
     try {
@@ -497,7 +506,7 @@
     var r = reglages();
     son.init();
     var E = construireEtapes(prep.f, choisis(), { prepa: r.prepa, tours: prep.tours, repos: prep.repos });
-    S = { f: prep.f, E: E, i: -1, debut: Date.now(), faits: {}, pause: false, t: null };
+    S = { f: prep.f, E: E, i: -1, debut: Date.now(), faits: {}, dits: {}, pause: false, t: null };
     dlgSeance.dataset.cat = prep.f.categorie;
     dlgSeance.showModal();
     eveil(true);
@@ -530,12 +539,17 @@
     else if (e.type === 'effort') {
       var avant = S.E[S.i - 1];
       if (avant && avant.type === 'transition' && /^Change/.test(avant.label)) parler(e.label.split(' · ').pop());   // 2e côté
-      else parler(e.x.titre + ', ' + vocal(e.dur));
+      else parler(e.x.titre + ', ' + vocal(e.dur) + '. ' + premiereDescription(e.x, e.dur));
     }
-    else if (e.type === 'manuel') parler(e.x.titre + (e.label ? ', ' + e.label.replace('/', ' sur ') : '') + (e.reps ? ', ' + e.reps.replace('–', ' à ').replace('/', 'par') : ''));
+    else if (e.type === 'manuel') parler(e.x.titre + (e.label ? ', ' + e.label.replace('/', ' sur ') : '') + (e.reps ? ', ' + e.reps.replace('–', ' à ').replace('/', 'par') : '') + '. ' + premiereDescription(e.x, 0));
     else if (e.type === 'repos') parler((e.label === 'Récup' ? 'Récup' : e.label) + '. Ensuite : ' + e.x.titre);
     else if (e.type === 'transition') parler(e.label);
     return d;
+  }
+  function premiereDescription(x, dur) {   // la description n'est lue qu'au premier passage
+    if (!reglages().decrire || S.dits[x.cle]) return '';
+    S.dits[x.cle] = true;
+    return texteDescription(x, dur);
   }
   function vocal(s) { return s >= 60 && s % 60 === 0 ? (s / 60) + (s === 60 ? ' minute' : ' minutes') : s + ' secondes'; }
   function tick() {
@@ -634,6 +648,7 @@
     eveil(false);
     var cles = Object.keys(S.faits);
     marquer(cles, true);
+    planFait(S.f.id);
     if (reglages().bips) son.fin();
     parler('Séance terminée. Bravo !');
     var tps = (Date.now() - S.debut) / 1000;
@@ -680,6 +695,309 @@
     else if (ev.key === 's' || ev.key === 'S') { var b = dlgSeance.querySelector('[data-s="son"]'); if (b) b.click(); }
   });
 
+  // ---------- 6f. Voix : choix féminine / masculine, vitesse ----------
+  var FEM = /amélie|amelie|audrey|aurélie|aurelie|marie|julie|hortense|denise|eloise|éloïse|céline|celine|claire|sandy|shelley|flo\b|léa|lea\b|chloé|virginie|paulina|sara|vivienne|google français|lucie|jolie/i;
+  var MASC = /thomas|daniel|jacques|henri|paul\b|rocko|eddy|reed|grandpa|fred|antoine|rémy|remy|nicolas|claude|mathieu|guillaume|alain|bruno|julien|male|homme/i;
+  function voixFr() {
+    if (!window.speechSynthesis) return [];
+    var l = speechSynthesis.getVoices().filter(function (v) { return /^fr/i.test(v.lang); });
+    function note(v) { return (/premium|enhanced|améliorée|neural|natural/i.test(v.name) ? 20 : 0) + (/fr[-_]FR/i.test(v.lang) ? 5 : 0) + (v.localService ? 2 : 0) - (/compact|novelty|bad|whisper|zarvox|trinoids|cellos|bells|boing|organ|bubbles|jester|albert|grandma|grandpa|rocko/i.test(v.name) ? 50 : 0); }
+    l.sort(function (a, b) { return note(b) - note(a); });
+    return l.filter(function (v) { return note(v) > -20; });
+  }
+  function genreVoix(v) { return MASC.test(v.name) && !FEM.test(v.name) ? 'm' : FEM.test(v.name) ? 'f' : '?'; }
+  function choisirVoix() {
+    var r = reglages(), l = voixFr(), g = r.voixGenre;
+    var nom = l.filter(function (v) { return v.name === r.voixNom; })[0];
+    if (nom && genreVoix(nom) !== (g === 'f' ? 'm' : 'f')) return { v: nom, pitch: 1 };
+    var ok = l.filter(function (v) { return genreVoix(v) === g; })[0];
+    if (ok) return { v: ok, pitch: 1 };
+    var autre = l.filter(function (v) { return genreVoix(v) === '?'; })[0] || l[0];
+    return { v: autre, pitch: g === 'm' ? 0.78 : 1.08 };   // pas de voix de ce genre : on ajuste la hauteur
+  }
+  function parler(texte, doux) {
+    if (!reglages().voix || !window.speechSynthesis) return;
+    try {
+      if (doux && speechSynthesis.speaking) return;
+      speechSynthesis.cancel();
+      var c = choisirVoix(), r = reglages();
+      var u = new SpeechSynthesisUtterance(texte);
+      u.lang = 'fr-FR'; u.rate = r.vitesse; u.pitch = c.pitch; u.volume = 1;
+      if (c.v) { u.voice = c.v; u.lang = c.v.lang; }
+      speechSynthesis.speak(u);
+    } catch (e) { /* voix indisponible */ }
+  }
+  var dlgVoix = $('voix');
+  function ouvrirVoix() { dessinerVoix(); if (!dlgVoix.open) dlgVoix.showModal(); }
+  function dessinerVoix() {
+    var r = reglages(), l = voixFr(), cur = choisirVoix();
+    var h = '<div class="f-corps rg"><div class="f-haut"><span class="f-ou">Son et voix</span><button type="button" class="f-fermer" data-v="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
+      '<h2 class="f-titre">Une voix agréable</h2>' +
+      '<div class="rg-bloc"><div class="rg-lab">Voix</div><div class="seg">' +
+      '<button type="button" data-v="genre" data-g="f" aria-pressed="' + (r.voixGenre === 'f') + '"><b>Féminine</b></button>' +
+      '<button type="button" data-v="genre" data-g="m" aria-pressed="' + (r.voixGenre === 'm') + '"><b>Masculine</b></button></div></div>';
+    var liste = l.filter(function (v) { return genreVoix(v) === r.voixGenre || genreVoix(v) === '?'; });
+    if (liste.length) {
+      h += '<div class="rg-bloc"><div class="rg-lab">Choisir une voix</div><div class="voix-liste">' + liste.map(function (v, i) {
+        var actif = cur.v && cur.v.name === v.name;
+        return '<div class="voix-ligne"><button type="button" class="voix-nom" data-v="nom" data-i="' + i + '" aria-pressed="' + actif + '"><b>' + esc(v.name.replace(/\(.*\)/, '').trim()) + '</b><small>' + esc(v.lang) + (/premium|enhanced|améliorée/i.test(v.name) ? ' · haute qualité' : '') + '</small></button>' +
+          '<button type="button" class="voix-ecoute" data-v="ecoute" data-i="' + i + '" aria-label="Écouter">' + ICO.play + '</button></div>';
+      }).join('') + '</div></div>';
+    }
+    if (!l.length) h += '<p class="note">Aucune voix française n\'est installée sur cet appareil : les annonces vocales utiliseront la voix par défaut.</p>';
+    else if (!liste.some(function (v) { return genreVoix(v) === r.voixGenre; })) h += '<p class="note">Pas de voix ' + (r.voixGenre === 'm' ? 'masculine' : 'féminine') + ' installée : la voix disponible est adaptée (plus ' + (r.voixGenre === 'm' ? 'grave' : 'aiguë') + ').</p>';
+    h += '<div class="rg-bloc"><div class="rg-lab">Vitesse</div><div class="seg">' + [[0.85, 'Posée'], [1, 'Normale'], [1.15, 'Dynamique']].map(function (a) {
+      return '<button type="button" data-v="vitesse" data-n="' + a[0] + '" aria-pressed="' + (Math.abs(r.vitesse - a[0]) < 0.01) + '"><b>' + a[1] + '</b></button>';
+    }).join('') + '</div></div>' +
+      '<div class="bascules">' + bascule('voix', 'Voix', 'annonce les exercices', r.voix) + bascule('decrire', 'Décrire l\'exercice', 'lit une fois la description au premier passage', r.decrire) + '</div>' +
+      '<button type="button" class="btn plein" data-v="test">' + ICO.play + ' Écouter un exemple</button>' +
+      '<p class="note">Pour des voix plus naturelles sur Mac : Réglages Système, Accessibilité, Contenu énoncé, Voix du système, puis télécharge une voix française « Premium » ou « Améliorée ». Elle apparaîtra ici.</p></div>';
+    dlgVoix.innerHTML = h;
+  }
+  dlgVoix.addEventListener('click', function (e) {
+    if (e.target === dlgVoix) { dlgVoix.close(); return; }
+    var b = e.target.closest('[data-v]'); if (!b) return;
+    var a = b.dataset.v, r = reglages();
+    if (a === 'fermer') { dlgVoix.close(); return; }
+    if (a === 'genre') { r.voixGenre = b.dataset.g; r.voixNom = ''; r.voix = true; enregistrerReglages(r); dessinerVoix(); parler('Bonjour, je serai ta voix pendant la séance.'); return; }
+    if (a === 'nom' || a === 'ecoute') {
+      var l = voixFr().filter(function (v) { return genreVoix(v) === r.voixGenre || genreVoix(v) === '?'; }), v = l[+b.dataset.i];
+      if (v) { r.voixNom = v.name; r.voix = true; enregistrerReglages(r); dessinerVoix(); parler('Bonjour, je serai ta voix pendant la séance.'); }
+      return;
+    }
+    if (a === 'vitesse') { r.vitesse = +b.dataset.n; enregistrerReglages(r); dessinerVoix(); }
+    if (a === 'test') { r.voix = true; enregistrerReglages(r); parler('Pompes. Trente secondes. Mains sous les épaules, corps aligné, descends en gardant le dos droit, puis remonte en soufflant.'); }
+  });
+  dlgVoix.addEventListener('change', function (e) {
+    var b = e.target; if (b.dataset.r !== 'son') return;
+    var r = reglages(); r[b.dataset.k] = b.checked; enregistrerReglages(r); dessinerVoix();
+  });
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = function () { if (dlgVoix.open) dessinerVoix(); };
+
+  // Description lue une seule fois par exercice : version courte si l'effort est court.
+  function texteDescription(x, dur) {
+    var t = (x.descTexte || '').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    var phrases = t.match(/[^.!?]+[.!?]*/g) || [t], max = dur && dur <= 45 ? 220 : 520, out = '';
+    for (var i = 0; i < phrases.length; i++) { if (out && (out + phrases[i]).length > max) break; out += phrases[i]; }
+    return out.trim();
+  }
+
+  // ---------- 6g. Planning : séances programmées et faites ----------
+  var JOURS_C = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+  var MOIS_N = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  function ds(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dp(s) { var a = s.split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
+  function ajouterJours(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); return x; }
+  function lirePlan() { var s = lireStore(); s.plan = s.plan || {}; s.plan.seances = s.plan.seances || {}; return s; }
+  function pid() { return 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
+  function planAjouter(date, fid, fait) {
+    var s = lirePlan(); (s.plan.seances[date] = s.plan.seances[date] || []).push({ id: pid(), f: fid, fait: !!fait });
+    ecrireStore(s);
+  }
+  function planFait(fid) {   // une séance guidée terminée : coche la séance prévue aujourd'hui, ou en ajoute une
+    var s = lirePlan(), j = jour(), l = s.plan.seances[j] = s.plan.seances[j] || [];
+    var it = l.filter(function (x) { return x.f === fid && !x.fait; })[0];
+    if (it) it.fait = true; else l.push({ id: pid(), f: fid, fait: true });
+    ecrireStore(s);
+  }
+  var planVue = { mois: null, sel: null };
+  function pastille(it) {
+    var f = D.fiches[it.f]; if (!f) return '';
+    return '<i class="pt' + (it.fait ? ' fait' : '') + '" data-cat="' + f.categorie + '"></i>';
+  }
+  function ecranPlanning() {
+    var auj = new Date(), s = lirePlan(), pl = s.plan.seances;
+    if (!planVue.mois) planVue.mois = new Date(auj.getFullYear(), auj.getMonth(), 1);
+    if (!planVue.sel) planVue.sel = ds(auj);
+    var m = planVue.mois, premier = (m.getDay() + 6) % 7, nb = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    // bilan de la semaine
+    var lun = ajouterJours(auj, -((auj.getDay() + 6) % 7)), prevues = 0, faites = 0;
+    for (var k = 0; k < 7; k++) (pl[ds(ajouterJours(lun, k))] || []).forEach(function (x) { prevues++; if (x.fait) faites++; });
+    var h = '<div class="ecran">' + hero('Planning', 'Ma <span>semaine</span>', 'Programme tes séances, coche celles que tu as faites, ou laisse Feel Good construire un planning selon ton objectif.');
+    h += '<div class="plan-haut"><div class="stat"><b>' + faites + '/' + prevues + '</b><div><strong>séances cette semaine</strong>' + (prevues ? '' : ' Rien de prévu pour l\'instant.') + '</div></div>' +
+      '<button type="button" class="btn plein" data-pl="assistant">' + ICO.plan + ' Créer mon planning</button></div>';
+    h += '<div class="cal"><div class="cal-nav"><button type="button" class="barre-btn cal-b" data-pl="prec" aria-label="Mois précédent">' + ICO.gauche + '</button><b>' + MOIS_N[m.getMonth()] + ' ' + m.getFullYear() + '</b>' +
+      '<button type="button" class="barre-btn cal-b" data-pl="suiv" aria-label="Mois suivant">' + ICO.droite + '</button></div><div class="cal-grille">';
+    JOURS_C.forEach(function (j) { h += '<div class="cal-j">' + j + '</div>'; });
+    for (var v = 0; v < premier; v++) h += '<div></div>';
+    for (var i = 1; i <= nb; i++) {
+      var d = ds(new Date(m.getFullYear(), m.getMonth(), i)), l = pl[d] || [];
+      h += '<button type="button" class="cal-c' + (d === ds(auj) ? ' auj' : '') + (d === planVue.sel ? ' sel' : '') + '" data-pl="jour" data-d="' + d + '"><span>' + i + '</span><div class="pts">' + l.slice(0, 4).map(pastille).join('') + '</div></button>';
+    }
+    h += '</div></div>';
+    var jd = dp(planVue.sel), liste = pl[planVue.sel] || [];
+    h += section(((planVue.sel === ds(auj) ? 'Aujourd\'hui' : JOURS_C[(jd.getDay() + 6) % 7] + ' ' + jd.getDate() + ' ' + MOIS_N[jd.getMonth()])).toUpperCase());
+    h += '<div class="liste">' + (liste.length ? liste.map(function (it) {
+      var f = D.fiches[it.f]; if (!f) return '';
+      return '<div class="plan-ligne" data-cat="' + f.categorie + '"><button type="button" class="plan-coche" data-pl="coche" data-id="' + it.id + '" aria-pressed="' + !!it.fait + '" aria-label="Marquer comme faite">' + (it.fait ? '✓' : '') + '</button>' +
+        '<a class="plan-nom" href="#/fiche/' + f.id + '"><b>' + esc(f.nom) + '</b><small>' + esc(NOMS_CAT[f.categorie]) + ' · ' + pluriel(f.exos, 'exercice') + '</small></a>' +
+        '<button type="button" class="plan-x" data-pl="retirer" data-id="' + it.id + '" aria-label="Retirer">' + ICO.x + '</button></div>';
+    }).join('') : '<p class="plan-vide">Rien de prévu ce jour-là.</p>') + '</div>';
+    h += '<div class="plan-ajout"><label for="plan-sel">Ajouter une séance</label><select id="plan-sel"><option value="">Choisir une fiche…</option>' +
+      D.categories.map(function (c) { return '<optgroup label="' + esc(c.nom) + '">' + fichesDe(c).map(function (id) { return '<option value="' + id + '">' + esc(D.fiches[id].nom) + '</option>'; }).join('') + '</optgroup>'; }).join('') +
+      '</select><button type="button" class="btn" data-pl="ajouter">Ajouter</button></div>';
+    return h + '</div>';
+  }
+  // Objectifs → fiches utiles (dans l'ordre de rotation)
+  var OBJECTIFS = [
+    { id: 'muscle', nom: 'Me muscler', fiches: ['pecs', 'dos', 'jambes', 'epaules', 'biceps', 'abdos-soft'] },
+    { id: 'course', nom: 'Courir mieux', fiches: ['renfo-coureur', 'gainage-coureur', 'echauffement-cardio', 'hanches', 'retour-calme'] },
+    { id: 'forme', nom: 'Rester en forme', fiches: ['express', 'abdos-circuit', 'echauffement-renfo', 'global', 'retour-calme'] },
+    { id: 'souple', nom: 'Gagner en souplesse', fiches: ['etirements-dos', 'hanches', 'global', 'bureau', 'retour-calme'] },
+    { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'respirer-dormir', 'coucher', 'respiration'] },
+    { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet'] },
+    { id: 'apnee', nom: 'Apnée et souffle', fiches: ['apnee', 'souffle-sport', 'respiration', 'hanches'] }
+  ];
+  var assist = { obj: ['forme'], jours: [0, 2, 4], semaines: 4, douce: true };
+  var dlgAssist = $('assistant');
+  function ouvrirAssistant() {
+    var p = lirePlan().plan.obj; if (p) assist = JSON.parse(JSON.stringify(p));
+    dessinerAssistant(); dlgAssist.showModal();
+  }
+  function dessinerAssistant() {
+    var h = '<div class="f-corps rg"><div class="f-haut"><span class="f-ou">Planning automatique</span><button type="button" class="f-fermer" data-a="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
+      '<h2 class="f-titre">Mon objectif du moment</h2>' +
+      '<div class="rg-bloc"><div class="rg-lab">Objectifs (un ou plusieurs)</div><div class="chips2">' + OBJECTIFS.map(function (o) {
+        return '<button type="button" class="chip2" data-a="obj" data-id="' + o.id + '" aria-pressed="' + (assist.obj.indexOf(o.id) >= 0) + '">' + o.nom + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="rg-bloc"><div class="rg-lab">Jours d\'entraînement</div><div class="chips2">' + JOURS_C.map(function (j, i) {
+        return '<button type="button" class="chip2" data-a="jour" data-i="' + i + '" aria-pressed="' + (assist.jours.indexOf(i) >= 0) + '">' + j + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="rg-bloc"><div class="rg-lab">Durée du planning</div><div class="seg">' + [2, 4, 8, 12].map(function (n) {
+        return '<button type="button" data-a="sem" data-n="' + n + '" aria-pressed="' + (assist.semaines === n) + '"><b>' + n + ' semaines</b></button>';
+      }).join('') + '</div></div>' +
+      '<div class="bascules"><label class="bascule"><input type="checkbox" data-a="douce"' + (assist.douce ? ' checked' : '') + '><span class="b-ui" aria-hidden="true"></span><span><b>Routines douces les autres jours</b><small>réveil, étirements, respiration : 5 à 10 minutes</small></span></label></div>' +
+      '<p class="note">Le planning commence aujourd\'hui. Les séances déjà faites sont gardées ; les séances prévues à venir sont remplacées.</p>' +
+      '<button type="button" class="btn plein" data-a="go"' + (assist.obj.length && assist.jours.length ? '' : ' disabled') + '>' + ICO.plan + ' Construire mon planning</button></div>';
+    var y = dlgAssist.scrollTop; dlgAssist.innerHTML = h; dlgAssist.scrollTop = y;
+  }
+  function construirePlanning(a) {
+    var s = lirePlan(), pl = s.plan.seances, auj = new Date(), debut = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate()), fin = ajouterJours(debut, a.semaines * 7);
+    // on retire les séances prévues non faites à partir d'aujourd'hui
+    Object.keys(pl).forEach(function (d) {
+      if (d >= ds(debut)) { pl[d] = pl[d].filter(function (x) { return x.fait; }); if (!pl[d].length) delete pl[d]; }
+    });
+    var pools = a.obj.map(function (id) { return OBJECTIFS.filter(function (o) { return o.id === id; })[0].fiches.filter(function (f) { return D.fiches[f]; }); });
+    var cptObj = 0, cptF = a.obj.map(function () { return 0; }), derniere = '';
+    function suivante() {
+      for (var essai = 0; essai < 8; essai++) {
+        var o = cptObj % pools.length; cptObj++;
+        var pool = pools[o], f = pool[cptF[o] % pool.length]; cptF[o]++;
+        if (f !== derniere || pool.length === 1) { derniere = f; return f; }
+      }
+      return derniere;
+    }
+    var douces = ['reveil', 'coucher', 'stress', 'respirer-dormir', 'bureau'].filter(function (f) { return D.fiches[f]; }), kd = 0, alt = 0;
+    for (var d = debut; d < fin; d = ajouterJours(d, 1)) {
+      var idx = (d.getDay() + 6) % 7, date = ds(d);
+      if (a.jours.indexOf(idx) >= 0) { (pl[date] = pl[date] || []).push({ id: pid(), f: suivante(), fait: false }); }
+      else if (a.douce && (alt++ % 2 === 0)) { (pl[date] = pl[date] || []).push({ id: pid(), f: douces[kd++ % douces.length], fait: false }); }
+    }
+    s.plan.obj = a;
+    ecrireStore(s);
+  }
+  dlgAssist.addEventListener('click', function (e) {
+    if (e.target === dlgAssist) { dlgAssist.close(); return; }
+    var b = e.target.closest('[data-a]'); if (!b || b.tagName === 'INPUT') return;
+    var a = b.dataset.a;
+    if (a === 'fermer') { dlgAssist.close(); return; }
+    if (a === 'obj') { var i = assist.obj.indexOf(b.dataset.id); if (i >= 0) assist.obj.splice(i, 1); else assist.obj.push(b.dataset.id); }
+    else if (a === 'jour') { var k = +b.dataset.i, j = assist.jours.indexOf(k); if (j >= 0) assist.jours.splice(j, 1); else assist.jours.push(k); }
+    else if (a === 'sem') assist.semaines = +b.dataset.n;
+    else if (a === 'go') { construirePlanning(assist); dlgAssist.close(); planVue.mois = null; planVue.sel = null; if (location.hash === '#/planning') route(); else location.hash = '#/planning'; return; }
+    dessinerAssistant();
+  });
+  dlgAssist.addEventListener('change', function (e) { if (e.target.dataset.a === 'douce') { assist.douce = e.target.checked; dessinerAssistant(); } });
+
+  // ---------- 6h. Menu, recherche, impression sur une feuille recto verso ----------
+  var dlgMenu = $('menu'), dlgRech = $('recherche');
+  function ouvrirMenu() {
+    var h = '<div class="menu-in"><a href="#/" data-m="aller">' + ICO.maison + 'Accueil</a><a href="#/planning" data-m="aller">' + ICO.plan + 'Planning</a>' +
+      '<button type="button" data-m="recherche">' + ICO.loupe + 'Rechercher</button><div class="menu-sep"></div>' +
+      D.categories.map(function (c) { return '<a href="#/' + c.id + '" data-m="aller" data-cat="' + c.id + '">' + ICO[c.id] + c.nom + '</a>'; }).join('') + '<div class="menu-sep"></div>' +
+      '<button type="button" data-m="voix">' + ICO.son + 'Son et voix</button>' +
+      (courant ? '<button type="button" data-m="pdf">' + ICO.pdf + 'PDF A4 recto verso</button>' : '') +
+      (!btnInstaller.hidden ? '<button type="button" data-m="installer">' + ICO.telecharger + 'Installer l\'app</button>' : '') + '</div>';
+    dlgMenu.innerHTML = h; dlgMenu.showModal();
+  }
+  dlgMenu.addEventListener('click', function (e) {
+    if (e.target === dlgMenu) { dlgMenu.close(); return; }
+    var b = e.target.closest('[data-m]'); if (!b) return;
+    var a = b.dataset.m; dlgMenu.close();
+    if (a === 'recherche') ouvrirRecherche();
+    else if (a === 'voix') ouvrirVoix();
+    else if (a === 'pdf') imprimer();
+    else if (a === 'installer') btnInstaller.click();
+  });
+  var sansAccent = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
+  var indexRech = null;
+  function ouvrirRecherche() {
+    if (!indexRech) {
+      var tmp = document.createElement('div');
+      indexRech = Object.keys(D.fiches).map(function (id) {
+        var f = D.fiches[id]; tmp.innerHTML = f.html;
+        var exos = Array.prototype.map.call(tmp.querySelectorAll('.t'), function (t) { return t.textContent.trim(); });
+        return { f: f, exos: exos, txt: sansAccent([f.nom, f.titre, NOMS_CAT[f.categorie]].concat(exos).join(' | ')) };
+      });
+    }
+    dlgRech.innerHTML = '<div class="f-corps"><div class="f-haut"><span class="f-ou">Rechercher</span><button type="button" class="f-fermer" data-q="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
+      '<input type="search" id="rech-champ" class="rech-champ" placeholder="Une fiche, un exercice, un muscle…" autocomplete="off"><div id="rech-res" class="rech-res"></div></div>';
+    dlgRech.showModal(); majRecherche('');
+    setTimeout(function () { var c = $('rech-champ'); if (c) c.focus(); }, 50);
+  }
+  function majRecherche(q) {
+    q = sansAccent(q.trim());
+    var res = indexRech.filter(function (x) { return !q || x.txt.indexOf(q) >= 0; });
+    $('rech-res').innerHTML = res.length ? res.map(function (x) {
+      var hit = q ? x.exos.filter(function (t) { return sansAccent(t).indexOf(q) >= 0; }).slice(0, 3) : [];
+      return '<a class="rech-ligne" data-cat="' + x.f.categorie + '" href="#/fiche/' + x.f.id + '" data-q="aller"><i></i><span><b>' + esc(x.f.nom) + '</b><small>' + esc(NOMS_CAT[x.f.categorie]) + ' · ' + pluriel(x.f.exos, 'exercice') + (hit.length ? ' · ' + esc(hit.join(', ')) : '') + '</small></span></a>';
+    }).join('') : '<p class="plan-vide">Aucun résultat.</p>';
+  }
+  dlgRech.addEventListener('input', function (e) { if (e.target.id === 'rech-champ') majRecherche(e.target.value); });
+  dlgRech.addEventListener('click', function (e) {
+    if (e.target === dlgRech || e.target.closest('[data-q]')) dlgRech.close();
+  });
+
+  // Impression : toujours UNE feuille A4 recto verso (2 pages).
+  //  - fiche à 2 parties : recto et verso sont réduits au besoin pour tenir chacun sur une page ;
+  //  - fiche à 1 partie : la fiche en recto, et au verso un « pense-bête » généré (exercices, cases à cocher, notes).
+  var H_PAGE = 1020;   // hauteur utile d'une page A4 (marges 10 mm) en pixels, avec une petite réserve
+  function preparerImpression() {
+    if (!courant) return;
+    var page = vue.querySelector('.fiche-page'), fiche = vue.querySelector('.fiche');
+    if (!page || !fiche) return;
+    var parts = fiche.querySelectorAll('.fiche-part');
+    var mesure = document.createElement('div');
+    mesure.style.cssText = 'position:absolute;left:-9999px;top:0;width:718px;visibility:hidden';
+    mesure.innerHTML = '<div class="fiche" data-cat="' + courant.categorie + '"></div>';
+    document.body.appendChild(mesure);
+    var cadre = mesure.firstChild;
+    Array.prototype.forEach.call(parts, function (p) {
+      cadre.innerHTML = ''; var c = p.cloneNode(true); cadre.appendChild(c);
+      var h = c.getBoundingClientRect().height;
+      p.style.setProperty('--zp', h > H_PAGE ? (H_PAGE / h).toFixed(3) : '1');
+    });
+    document.body.removeChild(mesure);
+    var ancien = page.querySelector('.verso-auto'); if (ancien) ancien.remove();
+    if (parts.length < 2) {
+      var v = document.createElement('div'); v.className = 'verso-auto'; v.dataset.cat = courant.categorie; v.innerHTML = versoAuto(courant);
+      page.appendChild(v);
+    }
+  }
+  function versoAuto(f) {
+    var exos = f.exercices || [], sec = null;
+    var h = '<div class="va-tete"><div class="va-k">' + esc(NOMS_CAT[f.categorie]) + ' · Pense-bête</div><h2>' + esc(f.nom) + (sansAccent(f.nom) === sansAccent(f.titre) ? '' : ' <span>' + esc(f.titre) + '</span>') + '</h2><p>' + pluriel(exos.length, 'exercice') + ' · ' + esc(etiquetteSeance(f)) + '. Coche au fur et à mesure.</p></div><table class="va-tab"><tbody>';
+    exos.forEach(function (x, i) {
+      if (x.section !== sec) { sec = x.section; h += '<tr class="va-sec"><td colspan="4">' + esc(sec || 'Exercices') + '</td></tr>'; }
+      h += '<tr><td class="va-n">' + esc(x.num || (i + 1)) + '</td><td><b>' + esc(x.titre) + '</b>' + (x.eq ? '<small>' + esc(x.eq) + '</small>' : '') + '<em>' + esc(texteDescription(x, 30)) + '</em></td><td class="va-d">' + esc(x.dose) + '</td><td class="va-c"><i></i><i></i><i></i></td></tr>';
+    });
+    h += '</tbody></table><div class="va-notes"><b>Notes</b><div></div><div></div><div></div><div></div></div>' +
+      '<div class="va-pied">Date : ____ / ____ / ________ &nbsp;&nbsp; Ressenti : ☐ facile &nbsp; ☐ bien &nbsp; ☐ dur</div>';
+    return h;
+  }
+  window.addEventListener('beforeprint', preparerImpression);
+
   // ---------- 7. Navigation ----------
   function route() {
     if (feuille.open) feuille.close();
@@ -693,6 +1011,9 @@
       titre = f.nom; retour = '#/' + f.categorie;
       html = ecranFiche(f);
       memoriserDerniere(f.id);
+    } else if (h[0] === 'planning') {
+      cat = 'planning'; titre = 'Planning'; retour = '#/';
+      html = ecranPlanning();
     } else if (categorie(h[0])) {
       cat = h[0]; titre = NOMS_CAT[cat]; retour = '#/';
       html = ecranCategorie(categorie(cat));
@@ -700,6 +1021,7 @@
       html = ecranAccueil();
     }
     document.body.dataset.cat = cat;
+    dessinerCote(cat === 'planning' ? '' : cat);
     vue.innerHTML = html;
     titreBarre.textContent = titre;
     document.title = titre === 'Feel Good' ? 'Feel Good' : titre + ' · Feel Good';
@@ -710,7 +1032,7 @@
       if (a.dataset.onglet === (cat || 'accueil')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     Array.prototype.forEach.call(cote.querySelectorAll('a'), function (a) {
-      var actif = ficheId ? a.dataset.fiche === ficheId : (a.getAttribute('href') === '#/' + (cat || ''));
+      var actif = ficheId ? a.dataset.fiche === ficheId : (a.getAttribute('href') === '#/' + (cat || '') && !a.classList.contains('marque'));
       if (actif) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     if (courant) preparerExercices();
@@ -720,8 +1042,14 @@
 
   btnRetour.addEventListener('click', function () { location.hash = btnRetour.dataset.vers || '#/'; });
   btnImprimer.addEventListener('click', imprimer);
-  function imprimer() { if (pont && pont.imprimer) pont.imprimer.postMessage(''); else window.print(); }
+  function imprimer() {
+    preparerImpression();
+    setTimeout(function () { if (pont && pont.imprimer) pont.imprimer.postMessage(''); else window.print(); }, 60);
+  }
+  $('menu-btn').addEventListener('click', ouvrirMenu);
   vue.addEventListener('click', function (e) {
+    var pb = e.target.closest('[data-pl]');
+    if (pb) { actionPlanning(pb); return; }
     var a = e.target.closest('[data-act="seance"]');
     if (a && courant) { ouvrirReglage(); return; }
     if (e.target.closest('[data-act="pdf"]')) { imprimer(); return; }
@@ -738,6 +1066,21 @@
     var ex = e.target.closest && e.target.closest('.ex');
     if (ex && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ouvrirExercice(+ex.dataset.ex); }
   });
+  function actionPlanning(b) {
+    var a = b.dataset.pl;
+    if (a === 'assistant') { ouvrirAssistant(); return; }
+    if (a === 'prec') planVue.mois = new Date(planVue.mois.getFullYear(), planVue.mois.getMonth() - 1, 1);
+    else if (a === 'suiv') planVue.mois = new Date(planVue.mois.getFullYear(), planVue.mois.getMonth() + 1, 1);
+    else if (a === 'jour') planVue.sel = b.dataset.d;
+    else if (a === 'ajouter') { var v = $('plan-sel').value; if (!v) return; planAjouter(planVue.sel, v, false); }
+    else if (a === 'coche' || a === 'retirer') {
+      var s = lirePlan(), l = s.plan.seances[planVue.sel] || [];
+      if (a === 'coche') l.forEach(function (x) { if (x.id === b.dataset.id) x.fait = !x.fait; });
+      else s.plan.seances[planVue.sel] = l.filter(function (x) { return x.id !== b.dataset.id; });
+      ecrireStore(s);
+    }
+    var y = window.scrollY; vue.innerHTML = ecranPlanning(); window.scrollTo(0, y);
+  }
   // Raccourcis appelés par les menus de l'app Mac
   window.__feelgood = {
     seance: function () { if (courant && !dlgSeance.open) ouvrirReglage(); },
@@ -806,7 +1149,6 @@
   });
   majBoutonInstaller();
 
-  dessinerCote();
   window.addEventListener('hashchange', route);
   route();
 })();
