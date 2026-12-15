@@ -544,8 +544,45 @@
     if (r.bips) { if (e.type === 'effort') son.effort(); else if (e.type === 'repos' || e.type === 'transition') son.repos(); else if (e.type === 'manuel') son.bip(880, 0.15); }
     annoncer(e);
   }
+  // Voix spéciales : certaines fiches ont leurs propres répliques (clin d'œil pour un copain).
+  var REPLIQUES = {
+    'corps-guerrier': {
+      debut: 'Garde à vous, Aurélien ! Ici ton sergent. Mission du jour : le haut du corps. Une barre, deux chaises, zéro excuse. Premier exercice : ',
+      exo: [
+        'A comme archer. Vise juste, Aurélien : l\'ennemi ne fait pas de pompes.',
+        'U comme underhand. Menton au-dessus de la barre, sinon ça ne compte pas. Le sergent regarde.',
+        'R comme rowing. Tire comme si c\'était la dernière baguette de la boulangerie.',
+        'É comme explosif. Décolle ces mains : la gravité, c\'est pour les civils.',
+        'L comme L-sit. Bras tendus, jambes tendues, excuses interdites.',
+        'I comme isométrie. Tiens bon. Un guerrier ne lâche pas la barre, même pour répondre au téléphone.',
+        'E comme épuisement. Les dips, c\'est l\'heure de vérité. Les chaises sont solides. Toi, on verra.',
+        'N comme négatives. Descends en cinq secondes. Oui, c\'est long. C\'est le but.'],
+      tour: ['Encore ! Un guerrier ne compte pas, il enchaîne.', 'La fatigue, c\'est dans la tête, Aurélien. Et un peu dans les triceps.',
+        'Tu as déjà fait pire. Peut-être.', 'Le sergent est fier. Il ne le dira jamais.', 'Pas de pitié, pas de pause café.'],
+      milieu: ['Plus que la moitié, Aurélien !', 'Tiens bon, soldat !', 'La douleur est temporaire, la fierté est éternelle.',
+        'Respire, guerrier, respire !', 'Ne regarde pas le chrono, regarde l\'ennemi.'],
+      repos: ['Repos, soldat. Respire.', 'Vite fait, on ne traîne pas.', 'Secoue les bras, Aurélien.', 'Bois une gorgée. Une gorgée, pas la bouteille.'],
+      pause: ['Fin du tour. Une minute de repos, pas de négociation.', 'Tour terminé. Aurélien, tu es toujours vivant ? Parfait. On repart.'],
+      fin: 'Mission accomplie, Aurélien. Rompez ! Tu peux relâcher les épaules. Enfin, presque. La douleur est temporaire, la fierté est éternelle. Bravo, guerrier !',
+      titreFin: 'Mission <span>accomplie</span>', texteFin: 'Rompez, Aurélien ! La douleur est temporaire, la fierté est éternelle.'
+    }
+  };
+  function repliques() { return S && S.f && REPLIQUES[S.f.id] || null; }
+  function nomVocal(x) { return x.titre.replace(/^[A-ZÉ] · /, ''); }
+  function alea(liste) { S.cptRep = (S.cptRep || 0) + 1; return liste[S.cptRep % liste.length]; }
+
   function annoncer(e) {
-    var d = lireDose(e.x.dose);
+    var d = lireDose(e.x.dose), R = repliques();
+    if (R) {
+      if (e.type === 'prepa') { parler(R.debut + nomVocal(e.x)); return; }
+      if (e.type === 'repos') { parler((e.label.indexOf('Pause') === 0 ? alea(R.pause) : alea(R.repos)) + ' Ensuite : ' + nomVocal(e.x)); return; }
+      var avantR = S.E[S.i - 1], k = /exo (\d+)/.exec(e.label || '');
+      if (e.type === 'effort' && k && !(avantR && avantR.type === 'transition')) {
+        var blague = (e.tour || 1) === 1 ? R.exo[(parseInt(k[1], 10) - 1) % R.exo.length] : alea(R.tour);
+        parler(nomVocal(e.x) + ', ' + vocal(e.dur) + '. ' + blague + ' ' + premiereDescription(e.x, e.dur));
+        return;
+      }
+    }
     if (e.type === 'prepa') parler('Prépare-toi. Premier exercice : ' + e.x.titre);
     else if (e.type === 'effort') {
       var avant = S.E[S.i - 1];
@@ -576,6 +613,8 @@
       else if (r.tic && e.type === 'effort' && sec > 0 && !e.souffle) son.tic();
     }
     if (e.souffle) majSouffle(e);
+    var R = repliques();
+    if (R && e.type === 'effort' && !e.mid && e.dur >= 30 && S.reste <= e.dur / 2) { e.mid = true; parler(alea(R.milieu), true); }
     majTemps();
     if (S.reste <= 0) aller(S.i + 1);
   }
@@ -661,11 +700,12 @@
     marquer(cles, true);
     planFait(S.f.id);
     if (reglages().bips) son.fin();
-    parler('Séance terminée. Bravo !');
+    var RF = repliques();
+    parler(RF ? RF.fin : 'Séance terminée. Bravo !');
     var tps = (Date.now() - S.debut) / 1000;
     dlgSeance.innerHTML = '<div class="sc sc-final" data-type="fin"><div class="sc-bravo">' +
-      '<div class="hero-kicker">' + esc(S.f.nom) + '</div><h2>Bravo <span>!</span></h2>' +
-      '<p>' + pluriel(cles.length, 'exercice') + ' en ' + duree(tps) + '. ' + (S.f.categorie === 'relax' ? 'Prends le temps de respirer.' : 'Pense à boire un verre d\'eau.') + '</p>' +
+      '<div class="hero-kicker">' + esc(S.f.nom) + '</div><h2>' + (RF ? RF.titreFin : 'Bravo <span>!</span>') + '</h2>' +
+      '<p>' + pluriel(cles.length, 'exercice') + ' en ' + duree(tps) + '. ' + (RF ? RF.texteFin : S.f.categorie === 'relax' ? 'Prends le temps de respirer.' : 'Pense à boire un verre d\'eau.') + '</p>' +
       '<div class="sc-cmd"><button type="button" class="btn plein" data-s="fermer">Terminer</button></div></div></div>';
   }
   function quitter() {
