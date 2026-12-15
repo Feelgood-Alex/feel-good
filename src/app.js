@@ -7,7 +7,7 @@
 
   var D = window.FICHES;
   var $ = function (id) { return document.getElementById(id); };
-  var vue = $('vue'), cote = $('cote'), titreBarre = $('barre-titre'), btnRetour = $('retour'), btnImprimer = $('imprimer');
+  var vue = $('vue'), cote = $('cote'), titreBarre = $('barre-titre'), btnRetour = $('retour');
   var feuille = $('feuille'), reglage = $('reglage'), dlgSeance = $('seance');
   var pont = window.webkit && window.webkit.messageHandlers;   // app Mac
   var NOMS_CAT = { sport: 'Sport', soins: 'Soins', etirements: 'Étirements', relax: 'Relax' };
@@ -193,7 +193,7 @@
     }).join('');
     return '<div class="outils"><div class="outils-in">' +
       '<div class="outils-btns"><button type="button" class="btn-seance" data-act="seance">' + ICO.play + '<span>Séance guidée</span><small>' + etiquetteSeance(f) + '</small></button>' +
-      '<button type="button" class="btn-pdf" data-act="pdf" title="Imprimer ou enregistrer la fiche en PDF A4 (recto verso)">' + ICO.pdf + '<span>PDF A4</span></button></div>' +
+      '<button type="button" class="btn-pdf" data-act="pdf" title="Exporter la fiche en PDF A4 (recto verso)">' + ICO.pdf + '<span>Exporter en PDF</span></button></div>' +
       '<div class="chips" aria-label="Aller à la section">' + chips + '</div></div></div>' +
       '<div class="fiche-page"><div class="fiche">' + f.html + '</div></div>';
   }
@@ -817,6 +817,10 @@
     var h = '<div class="ecran">' + hero('Planning', 'Ma <span>semaine</span>', 'Programme tes séances, coche celles que tu as faites, ou laisse Feel Good construire un planning selon ton objectif.');
     h += '<div class="plan-haut"><div class="stat"><b>' + faites + '/' + prevues + '</b><div><strong>séances cette semaine</strong>' + (prevues ? '' : ' Rien de prévu pour l\'instant.') + '</div></div>' +
       '<button type="button" class="btn plein" data-pl="assistant">' + ICO.plan + ' Créer mon planning</button></div>';
+    var aPlan = Object.keys(pl).some(function (d) { return pl[d].length; });
+    if (aPlan && !planVue.suppr) h += '<div class="plan-sup"><button type="button" class="lien" data-pl="suppr">Supprimer mon planning</button>' + (s.plan.obj ? ' <span>Objectif actuel : ' + s.plan.obj.obj.map(function (i) { return esc(objectif(i).nom); }).join(', ') + '</span>' : '') + '</div>';
+    if (planVue.suppr) h += '<div class="plan-conf"><b>Que veux-tu supprimer ?</b><div><button type="button" class="btn" data-pl="supprAvenir">Les séances à venir<small>garde ce que tu as déjà fait</small></button>' +
+      '<button type="button" class="btn danger" data-pl="supprTout">Tout effacer<small>même l\'historique</small></button><button type="button" class="btn" data-pl="annuler">Annuler</button></div></div>';
     h += '<div class="cal"><div class="cal-nav"><button type="button" class="barre-btn cal-b" data-pl="prec" aria-label="Mois précédent">' + ICO.gauche + '</button><b>' + MOIS_N[m.getMonth()] + ' ' + m.getFullYear() + '</b>' +
       '<button type="button" class="barre-btn cal-b" data-pl="suiv" aria-label="Mois suivant">' + ICO.droite + '</button></div><div class="cal-grille">';
     JOURS_C.forEach(function (j) { h += '<div class="cal-j">' + j + '</div>'; });
@@ -839,62 +843,120 @@
       '</select><button type="button" class="btn" data-pl="ajouter">Ajouter</button></div>';
     return h + '</div>';
   }
-  // Objectifs → fiches utiles (dans l'ordre de rotation)
+  // Objectifs → fiches utiles. Chaque objectif propose SES fiches, que l'on peut cocher une à une.
   var OBJECTIFS = [
     { id: 'muscle', nom: 'Me muscler', fiches: ['pecs', 'dos', 'jambes', 'epaules', 'biceps', 'abdos-soft'] },
     { id: 'course', nom: 'Courir mieux', fiches: ['renfo-coureur', 'gainage-coureur', 'echauffement-cardio', 'hanches', 'retour-calme'] },
     { id: 'forme', nom: 'Rester en forme', fiches: ['express', 'abdos-circuit', 'echauffement-renfo', 'global', 'retour-calme'] },
     { id: 'souple', nom: 'Gagner en souplesse', fiches: ['etirements-dos', 'hanches', 'global', 'bureau', 'retour-calme'] },
     { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'respirer-dormir', 'coucher', 'respiration'] },
-    { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet'] },
-    { id: 'apnee', nom: 'Apnée et souffle', fiches: ['apnee', 'souffle-sport', 'respiration', 'hanches'] }
+    { id: 'apnee', nom: 'Apnée et souffle', fiches: ['apnee', 'souffle-sport', 'respiration', 'hanches'] },
+    { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet'], aucune: true, soin: true, aide: 'Choisis la zone à soigner : seules les fiches cochées seront programmées.' },
+    { id: 'perso', nom: 'Je choisis mes fiches', fiches: null, aucune: true, aide: 'Coche toutes les fiches que tu veux voir tourner dans ton planning.' }
   ];
-  var assist = { obj: ['forme'], jours: [0, 2, 4], semaines: 4, douce: true };
+  function objectif(id) { return OBJECTIFS.filter(function (o) { return o.id === id; })[0]; }
+  function fichesObjectif(o) { return o.fiches ? o.fiches.filter(function (f) { return D.fiches[f]; }) : Object.keys(D.fiches); }
+  var assist = { obj: ['forme'], fiches: {}, jours: [0, 2, 4], semaines: 4, douce: true, soinFreq: 'jour', mode: 'remplacer' };
   var dlgAssist = $('assistant');
+  function cocherDefaut(id) { var o = objectif(id); assist.fiches[id] = o.aucune ? [] : fichesObjectif(o).slice(); }
   function ouvrirAssistant() {
-    var p = lirePlan().plan.obj; if (p) assist = JSON.parse(JSON.stringify(p));
+    var p = lirePlan().plan.obj;
+    if (p) { assist = JSON.parse(JSON.stringify(p)); assist.mode = 'remplacer'; }
+    OBJECTIFS.forEach(function (o) { if (!assist.fiches || !assist.fiches[o.id]) { assist.fiches = assist.fiches || {}; cocherDefaut(o.id); } });
     dessinerAssistant(); dlgAssist.showModal();
   }
-  function dessinerAssistant() {
-    var h = '<div class="f-corps rg"><div class="f-haut"><span class="f-ou">Planning automatique</span><button type="button" class="f-fermer" data-a="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
-      '<h2 class="f-titre">Mon objectif du moment</h2>' +
-      '<div class="rg-bloc"><div class="rg-lab">Objectifs (un ou plusieurs)</div><div class="chips2">' + OBJECTIFS.map(function (o) {
-        return '<button type="button" class="chip2" data-a="obj" data-id="' + o.id + '" aria-pressed="' + (assist.obj.indexOf(o.id) >= 0) + '">' + o.nom + '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="rg-bloc"><div class="rg-lab">Jours d\'entraînement</div><div class="chips2">' + JOURS_C.map(function (j, i) {
-        return '<button type="button" class="chip2" data-a="jour" data-i="' + i + '" aria-pressed="' + (assist.jours.indexOf(i) >= 0) + '">' + j + '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="rg-bloc"><div class="rg-lab">Durée du planning</div><div class="seg">' + [2, 4, 8, 12].map(function (n) {
-        return '<button type="button" data-a="sem" data-n="' + n + '" aria-pressed="' + (assist.semaines === n) + '"><b>' + n + ' semaines</b></button>';
-      }).join('') + '</div></div>' +
-      '<div class="bascules"><label class="bascule"><input type="checkbox" data-a="douce"' + (assist.douce ? ' checked' : '') + '><span class="b-ui" aria-hidden="true"></span><span><b>Routines douces les autres jours</b><small>réveil, étirements, respiration : 5 à 10 minutes</small></span></label></div>' +
-      '<p class="note">Le planning commence aujourd\'hui. Les séances déjà faites sont gardées ; les séances prévues à venir sont remplacées.</p>' +
-      '<button type="button" class="btn plein" data-a="go"' + (assist.obj.length && assist.jours.length ? '' : ' disabled') + '>' + ICO.plan + ' Construire mon planning</button></div>';
-    var y = dlgAssist.scrollTop; dlgAssist.innerHTML = h; dlgAssist.scrollTop = y;
+  function assistValide() {
+    var soin = assist.obj.some(function (i) { return objectif(i).soin; });
+    return assist.obj.length > 0 && assist.obj.every(function (i) { return assist.fiches[i].length; }) &&
+      (assist.jours.length > 0 || (soin && assist.soinFreq !== 'train'));
   }
-  function construirePlanning(a) {
-    var s = lirePlan(), pl = s.plan.seances, auj = new Date(), debut = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate()), fin = ajouterJours(debut, a.semaines * 7);
-    // on retire les séances prévues non faites à partir d'aujourd'hui
-    Object.keys(pl).forEach(function (d) {
-      if (d >= ds(debut)) { pl[d] = pl[d].filter(function (x) { return x.fait; }); if (!pl[d].length) delete pl[d]; }
+  function genererPlan(a, debut) {   // → { 'AAAA-MM-JJ': [fiche, …] }
+    var fin = ajouterJours(debut, a.semaines * 7), out = {};
+    var rot = [], soins = [];
+    a.obj.forEach(function (id) {
+      var o = objectif(id), l = (a.fiches[id] || []).filter(function (f) { return D.fiches[f]; });
+      if (o.soin) soins = soins.concat(l); else if (l.length) rot.push(l);
     });
-    var pools = a.obj.map(function (id) { return OBJECTIFS.filter(function (o) { return o.id === id; })[0].fiches.filter(function (f) { return D.fiches[f]; }); });
-    var cptObj = 0, cptF = a.obj.map(function () { return 0; }), derniere = '';
+    var cptObj = 0, cptF = rot.map(function () { return 0; }), derniere = '';
     function suivante() {
       for (var essai = 0; essai < 8; essai++) {
-        var o = cptObj % pools.length; cptObj++;
-        var pool = pools[o], f = pool[cptF[o] % pool.length]; cptF[o]++;
+        var o = cptObj % rot.length; cptObj++;
+        var pool = rot[o], f = pool[cptF[o] % pool.length]; cptF[o]++;
         if (f !== derniere || pool.length === 1) { derniere = f; return f; }
       }
       return derniere;
     }
     var douces = ['reveil', 'coucher', 'stress', 'respirer-dormir', 'bureau'].filter(function (f) { return D.fiches[f]; }), kd = 0, alt = 0;
     for (var d = debut; d < fin; d = ajouterJours(d, 1)) {
-      var idx = (d.getDay() + 6) % 7, date = ds(d);
-      if (a.jours.indexOf(idx) >= 0) { (pl[date] = pl[date] || []).push({ id: pid(), f: suivante(), fait: false }); }
-      else if (a.douce && (alt++ % 2 === 0)) { (pl[date] = pl[date] || []).push({ id: pid(), f: douces[kd++ % douces.length], fait: false }); }
+      var idx = (d.getDay() + 6) % 7, date = ds(d), train = a.jours.indexOf(idx) >= 0, l = out[date] = [];
+      if (train && rot.length) l.push(suivante());
+      if (soins.length && (train || a.soinFreq !== 'train')) soins.forEach(function (f) { if (l.indexOf(f) < 0) l.push(f); });
+      if (!train && !l.length && a.douce && (alt++ % 2 === 0)) l.push(douces[kd++ % douces.length]);
     }
-    s.plan.obj = a;
+    return out;
+  }
+  function resumeObjectifs() {
+    return assist.obj.map(function (i) { var o = objectif(i); return o.nom + ' (' + assist.fiches[i].map(function (f) { return D.fiches[f].nom; }).join(', ') + ')'; }).join(' · ');
+  }
+  function dessinerAssistant() {
+    var s = lirePlan(), existe = Object.keys(s.plan.seances).some(function (d) { return d >= jour() && s.plan.seances[d].some(function (x) { return !x.fait; }); });
+    var h = '<div class="f-corps rg"><div class="f-haut"><span class="f-ou">Planning automatique</span><button type="button" class="f-fermer" data-a="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
+      '<h2 class="f-titre">Mon objectif du moment</h2>' +
+      '<div class="rg-bloc"><div class="rg-lab">1 · Objectifs (un ou plusieurs)</div><div class="chips2">' + OBJECTIFS.map(function (o) {
+        return '<button type="button" class="chip2" data-a="obj" data-id="' + o.id + '" aria-pressed="' + (assist.obj.indexOf(o.id) >= 0) + '">' + o.nom + '</button>';
+      }).join('') + '</div></div>';
+    assist.obj.forEach(function (id) {
+      var o = objectif(id), liste = fichesObjectif(o), n = assist.fiches[id].length;
+      h += '<div class="rg-bloc sous"><div class="rg-lab">' + esc(o.nom) + ' · fiches <button type="button" class="lien" data-a="tout" data-id="' + id + '">tout</button> · <button type="button" class="lien" data-a="aucune" data-id="' + id + '">aucune</button></div>' +
+        (o.aide && !n ? '<p class="alerte">' + o.aide + '</p>' : '') + '<div class="chips2">' + liste.map(function (f) {
+          return '<button type="button" class="chip2 petit" data-cat="' + D.fiches[f].categorie + '" data-a="fic" data-id="' + id + '" data-f="' + f + '" aria-pressed="' + (assist.fiches[id].indexOf(f) >= 0) + '">' + esc(D.fiches[f].nom) + '</button>';
+        }).join('') + '</div></div>';
+    });
+    var aSoin = assist.obj.some(function (i) { return objectif(i).soin; });
+    h += '<div class="rg-bloc"><div class="rg-lab">2 · Jours d\'entraînement</div><div class="chips2">' + JOURS_C.map(function (j, i) {
+      return '<button type="button" class="chip2" data-a="jour" data-i="' + i + '" aria-pressed="' + (assist.jours.indexOf(i) >= 0) + '">' + j + '</button>';
+    }).join('') + '</div></div>';
+    if (aSoin) h += '<div class="rg-bloc"><div class="rg-lab">Soins (tendinite)</div><div class="seg">' +
+      '<button type="button" data-a="soinfreq" data-v="jour" aria-pressed="' + (assist.soinFreq === 'jour') + '"><b>Chaque jour</b></button>' +
+      '<button type="button" data-a="soinfreq" data-v="train" aria-pressed="' + (assist.soinFreq === 'train') + '"><b>Les jours d\'entraînement</b></button></div></div>';
+    h += '<div class="rg-bloc"><div class="rg-lab">3 · Durée</div><div class="seg">' + [2, 4, 8, 12].map(function (n) {
+      return '<button type="button" data-a="sem" data-n="' + n + '" aria-pressed="' + (assist.semaines === n) + '"><b>' + n + ' semaines</b></button>';
+    }).join('') + '</div></div>' +
+      '<div class="bascules"><label class="bascule"><input type="checkbox" data-a="douce"' + (assist.douce ? ' checked' : '') + '><span class="b-ui" aria-hidden="true"></span><span><b>Routines douces les autres jours</b><small>réveil, étirements, respiration : 5 à 10 minutes</small></span></label></div>';
+    if (existe) h += '<div class="rg-bloc"><div class="rg-lab">Mon planning actuel</div><div class="seg">' +
+      '<button type="button" data-a="mode" data-v="remplacer" aria-pressed="' + (assist.mode === 'remplacer') + '"><b>Le remplacer</b><small>efface les séances à venir</small></button>' +
+      '<button type="button" data-a="mode" data-v="ajouter" aria-pressed="' + (assist.mode === 'ajouter') + '"><b>L\'ajouter par-dessus</b><small>garde tout, ajoute</small></button></div></div>';
+    if (assistValide()) {
+      var apercu = genererPlan(assist, new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())), k = 0;
+      h += '<div class="rg-bloc"><div class="rg-lab">Aperçu des 7 premiers jours</div><div class="apercu">' + Object.keys(apercu).sort().slice(0, 7).map(function (d) {
+        var dd = dp(d); return '<div><b>' + JOURS_C[(dd.getDay() + 6) % 7] + ' ' + dd.getDate() + '</b><span>' + (apercu[d].length ? apercu[d].map(function (f) { return esc(D.fiches[f].nom); }).join(' + ') : 'repos') + '</span></div>';
+      }).join('') + '</div></div>';
+    }
+    h += '<button type="button" class="btn plein" data-a="go"' + (assistValide() ? '' : ' disabled') + '>' + ICO.plan + ' Construire mon planning</button></div>';
+    var y = dlgAssist.scrollTop; dlgAssist.innerHTML = h; dlgAssist.scrollTop = y;
+  }
+  function construirePlanning(a) {
+    var s = lirePlan(), pl = s.plan.seances, auj = new Date(), debut = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate());
+    if (a.mode !== 'ajouter') Object.keys(pl).forEach(function (d) {   // on retire les séances prévues non faites à partir d'aujourd'hui
+      if (d >= ds(debut)) { pl[d] = pl[d].filter(function (x) { return x.fait; }); if (!pl[d].length) delete pl[d]; }
+    });
+    var gen = genererPlan(a, debut);
+    Object.keys(gen).forEach(function (d) {
+      gen[d].forEach(function (f) {
+        pl[d] = pl[d] || [];
+        if (!pl[d].some(function (x) { return x.f === f; })) pl[d].push({ id: pid(), f: f, fait: false });
+      });
+    });
+    s.plan.obj = JSON.parse(JSON.stringify(a)); s.plan.obj.mode = 'remplacer';
+    ecrireStore(s);
+  }
+  function supprimerPlanning(tout) {
+    var s = lirePlan(), pl = s.plan.seances;
+    Object.keys(pl).forEach(function (d) {
+      if (tout) delete pl[d];
+      else if (d >= jour()) { pl[d] = pl[d].filter(function (x) { return x.fait; }); if (!pl[d].length) delete pl[d]; }
+    });
+    delete s.plan.obj;
     ecrireStore(s);
   }
   dlgAssist.addEventListener('click', function (e) {
@@ -902,10 +964,15 @@
     var b = e.target.closest('[data-a]'); if (!b || b.tagName === 'INPUT') return;
     var a = b.dataset.a;
     if (a === 'fermer') { dlgAssist.close(); return; }
-    if (a === 'obj') { var i = assist.obj.indexOf(b.dataset.id); if (i >= 0) assist.obj.splice(i, 1); else assist.obj.push(b.dataset.id); }
+    if (a === 'obj') { var i = assist.obj.indexOf(b.dataset.id); if (i >= 0) assist.obj.splice(i, 1); else { assist.obj.push(b.dataset.id); cocherDefaut(b.dataset.id); } }
+    else if (a === 'fic') { var l = assist.fiches[b.dataset.id], q = l.indexOf(b.dataset.f); if (q >= 0) l.splice(q, 1); else l.push(b.dataset.f); }
+    else if (a === 'tout') assist.fiches[b.dataset.id] = fichesObjectif(objectif(b.dataset.id)).slice();
+    else if (a === 'aucune') assist.fiches[b.dataset.id] = [];
     else if (a === 'jour') { var k = +b.dataset.i, j = assist.jours.indexOf(k); if (j >= 0) assist.jours.splice(j, 1); else assist.jours.push(k); }
     else if (a === 'sem') assist.semaines = +b.dataset.n;
-    else if (a === 'go') { construirePlanning(assist); dlgAssist.close(); planVue.mois = null; planVue.sel = null; if (location.hash === '#/planning') route(); else location.hash = '#/planning'; return; }
+    else if (a === 'soinfreq') assist.soinFreq = b.dataset.v;
+    else if (a === 'mode') assist.mode = b.dataset.v;
+    else if (a === 'go') { if (!assistValide()) return; construirePlanning(assist); dlgAssist.close(); planVue.mois = null; planVue.sel = null; if (location.hash === '#/planning') route(); else location.hash = '#/planning'; return; }
     dessinerAssistant();
   });
   dlgAssist.addEventListener('change', function (e) { if (e.target.dataset.a === 'douce') { assist.douce = e.target.checked; dessinerAssistant(); } });
@@ -917,7 +984,7 @@
       '<button type="button" data-m="recherche">' + ICO.loupe + 'Rechercher</button><div class="menu-sep"></div>' +
       D.categories.map(function (c) { return '<a href="#/' + c.id + '" data-m="aller" data-cat="' + c.id + '">' + ICO[c.id] + c.nom + '</a>'; }).join('') + '<div class="menu-sep"></div>' +
       '<button type="button" data-m="voix">' + ICO.son + 'Son et voix</button>' +
-      (courant ? '<button type="button" data-m="pdf">' + ICO.pdf + 'PDF A4 recto verso</button>' : '') +
+      (courant ? '<button type="button" data-m="pdf">' + ICO.pdf + 'Exporter en PDF</button>' : '') +
       (!btnInstaller.hidden ? '<button type="button" data-m="installer">' + ICO.telecharger + 'Installer l\'app</button>' : '') + '</div>';
     dlgMenu.innerHTML = h; dlgMenu.showModal();
   }
@@ -1027,7 +1094,6 @@
     document.title = titre === 'Feel Good' ? 'Feel Good' : titre + ' · Feel Good';
     btnRetour.hidden = !retour;
     btnRetour.dataset.vers = retour || '';
-    btnImprimer.hidden = !courant;
     Array.prototype.forEach.call(document.querySelectorAll('.onglets a'), function (a) {
       if (a.dataset.onglet === (cat || 'accueil')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
@@ -1041,7 +1107,6 @@
   }
 
   btnRetour.addEventListener('click', function () { location.hash = btnRetour.dataset.vers || '#/'; });
-  btnImprimer.addEventListener('click', imprimer);
   function imprimer() {
     preparerImpression();
     setTimeout(function () { if (pont && pont.imprimer) pont.imprimer.postMessage(''); else window.print(); }, 60);
@@ -1069,7 +1134,10 @@
   function actionPlanning(b) {
     var a = b.dataset.pl;
     if (a === 'assistant') { ouvrirAssistant(); return; }
-    if (a === 'prec') planVue.mois = new Date(planVue.mois.getFullYear(), planVue.mois.getMonth() - 1, 1);
+    if (a === 'suppr') planVue.suppr = true;
+    else if (a === 'annuler') planVue.suppr = false;
+    else if (a === 'supprAvenir' || a === 'supprTout') { supprimerPlanning(a === 'supprTout'); planVue.suppr = false; }
+    else if (a === 'prec') planVue.mois = new Date(planVue.mois.getFullYear(), planVue.mois.getMonth() - 1, 1);
     else if (a === 'suiv') planVue.mois = new Date(planVue.mois.getFullYear(), planVue.mois.getMonth() + 1, 1);
     else if (a === 'jour') planVue.sel = b.dataset.d;
     else if (a === 'ajouter') { var v = $('plan-sel').value; if (!v) return; planAjouter(planVue.sel, v, false); }

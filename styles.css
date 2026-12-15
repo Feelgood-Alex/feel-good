@@ -502,3 +502,15 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
 .btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .btn svg path[fill]{fill:currentColor;stroke:none}
 .tuile-plan .tuile-ico svg{width:34px;height:34px;fill:none;stroke:var(--acc);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+.plan-sup{margin:-4px 2px 12px;font-size:14px;color:var(--gris)}.plan-sup .lien{color:#C0264B;font-weight:700}
+.plan-conf{background:#FFF0F4;border:2px solid #FF3D8B;border-radius:12px;padding:12px;margin-bottom:12px}
+.plan-conf>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.plan-conf .btn{flex-direction:column;gap:0;height:auto;padding:8px 14px}.plan-conf small{font:600 12px system-ui;text-transform:none;letter-spacing:0;opacity:.7}
+.btn.danger{background:#C0264B;border-color:#C0264B;color:#fff}
+.sous{background:#F4F6FD;border-radius:12px;padding:10px}
+.chip2.petit{min-height:38px;font-size:14px;padding:0 12px}
+.chip2.petit[aria-pressed="true"]{background:var(--a2);border-color:var(--a2)}
+.alerte{margin:0;color:#C0264B;font-weight:700;font-size:14px}
+.apercu{display:grid;gap:4px}.apercu div{display:flex;gap:10px;background:#F4F6FD;border-radius:8px;padding:6px 10px;font-size:14px}.apercu b{width:52px;flex:none}
+.seg button small{font-size:12px;opacity:.7}
