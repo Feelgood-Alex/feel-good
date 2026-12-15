@@ -525,3 +525,9 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
 
 .duo>div{display:flex;flex-direction:column}
 .duo>div>.ligne{flex:1}
+
+/* Cases de niveau cliquables sur la fiche */
+.niveau-clic{cursor:pointer;transition:transform .12s,box-shadow .12s}
+.niveau-clic:hover{transform:translateY(-2px);box-shadow:0 4px 0 var(--nuit)}
+.niveau-clic:focus-visible{outline:3px solid var(--a2,#1F4BFF);outline-offset:2px}
+@media print{.niveau-clic{transform:none!important;box-shadow:none!important}}

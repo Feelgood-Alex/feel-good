@@ -232,7 +232,22 @@
       };
     });
   }
+  // Les cases de niveau de la fiche (Facile / Normal / Costaud, Débutant · 25 min…) ouvrent la séance guidée réglée sur ce niveau.
+  function rendreNiveauxCliquables() {
+    var s = courant.seance, noms = s.presets.concat(s.niveaux).map(function (n) { return n.nom.toLowerCase(); });
+    if (!noms.length) return;
+    Array.prototype.forEach.call(vue.querySelectorAll('.fiche-part div'), function (d) {
+      var t = d.firstElementChild;
+      if (!t || d.children.length > 4 || d.classList.contains('niveau-clic') || !t.textContent) return;
+      var nom = t.textContent.trim().toLowerCase();
+      if (noms.indexOf(nom) < 0 || d.querySelector('.card, .cardv, .mini')) return;
+      d.classList.add('niveau-clic'); d.dataset.niveau = t.textContent.trim();
+      d.setAttribute('role', 'button'); d.setAttribute('tabindex', '0');
+      d.setAttribute('title', 'Régler la séance guidée sur ce niveau');
+    });
+  }
   function preparerExercices() {
+    rendreNiveauxCliquables();
     var exos = listerExercices(vue, courant);
     exos.forEach(function (x, i) {
       x.el.classList.add('ex');
@@ -385,7 +400,7 @@
 
   // 6c. Écran de réglage avant de lancer
   var prep = null; // { f, exos, choix:Set d'index, tours, repos }
-  function ouvrirReglage() {
+  function ouvrirReglage(nomNiveau) {
     var f = courant, s = f.seance, exos = courant.exercices;
     var exclus = function (x) { return s.exclure.indexOf(x.section) >= 0; };
     var choix = {};
@@ -398,8 +413,18 @@
       exos.forEach(function (x, i) { if (!exclus(x)) choix[i] = true; });
     }
     prep = { f: f, exos: exos, choix: choix, tours: niveauDefaut && niveauDefaut.tours ? niveauDefaut.tours : 2, repos: s.repos, niveau: niveauDefaut ? niveauDefaut.nom : (s.presets[0] ? s.presets[0].nom : '') };
+    if (nomNiveau) {
+      var o = s.presets.concat(s.niveaux).filter(function (n) { return n.nom.toLowerCase() === nomNiveau.toLowerCase(); })[0];
+      if (o) appliquerNiveau(o);
+    }
     dessinerReglage();
     reglage.showModal();
+  }
+  function appliquerNiveau(o) {
+    prep.niveau = o.nom;
+    if (o.tours) prep.tours = o.tours;
+    if (o.nums) { prep.choix = {}; prep.exos.forEach(function (x, i) { if (o.nums.indexOf(x.num) >= 0) prep.choix[i] = true; }); }
+    if (o.n) { prep.choix = {}; prep.exos.forEach(function (x, i) { if (!x.mini && i < o.n) prep.choix[i] = true; }); }
   }
   function dessinerReglage() {
     var f = prep.f, s = f.seance, r = reglages();
@@ -461,10 +486,7 @@
     if (a === 'fermer') { reglage.close(); return; }
     if (a === 'niveau') {
       var opts = s.presets.concat(s.niveaux), o = opts[+b.dataset.i];
-      prep.niveau = o.nom;
-      if (o.tours) prep.tours = o.tours;
-      if (o.nums) { prep.choix = {}; prep.exos.forEach(function (x, i) { if (o.nums.indexOf(x.num) >= 0) prep.choix[i] = true; }); }
-      if (o.n) { prep.choix = {}; prep.exos.forEach(function (x, i) { if (!x.mini && i < o.n) prep.choix[i] = true; }); }
+      appliquerNiveau(o);
     } else if (a === 'tours') { prep.tours = Math.min(8, Math.max(1, prep.tours + (+b.dataset.d))); prep.niveau = ''; }
     else if (a === 'repos') prep.repos = +b.dataset.v;
     else if (a === 'tout') { prep.exos.forEach(function (x, i) { prep.choix[i] = true; }); prep.niveau = ''; }
@@ -1175,6 +1197,8 @@
     if (pb) { actionPlanning(pb); return; }
     var a = e.target.closest('[data-act="seance"]');
     if (a && courant) { ouvrirReglage(); return; }
+    var nv = e.target.closest('.niveau-clic');
+    if (nv && courant) { ouvrirReglage(nv.dataset.niveau); return; }
     if (e.target.closest('[data-act="pdf"]')) { imprimer(); return; }
     var c = e.target.closest('[data-aller]');
     if (c) {
@@ -1188,6 +1212,8 @@
   vue.addEventListener('keydown', function (e) {
     var ex = e.target.closest && e.target.closest('.ex');
     if (ex && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ouvrirExercice(+ex.dataset.ex); }
+    var nv = e.target.closest && e.target.closest('.niveau-clic');
+    if (nv && courant && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ouvrirReglage(nv.dataset.niveau); }
   });
   function actionPlanning(b) {
     var a = b.dataset.pl;
