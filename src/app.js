@@ -49,7 +49,7 @@
   }
   function reglages() {
     var r = lireStore().reglages;
-    return { bips: r.bips !== false, voix: !!r.voix, tic: !!r.tic, prepa: r.prepa || 10, voixGenre: r.voixGenre || 'f', voixNom: r.voixNom || '', vitesse: r.vitesse || 1, decrire: r.decrire !== false };
+    return { bips: r.bips !== false, voix: !!r.voix, tic: !!r.tic, prepa: r.prepa || 10, voixGenre: r.voixGenre || 'f', voixNom: r.voixNom || '', vitesse: r.vitesse || 1, decrire: r.decrire !== false, materiel: r.materiel !== false };
   }
   function enregistrerReglages(r) { var s = lireStore(); s.reglages = r; ecrireStore(s); }
   function memoriserDerniere(id) { var s = lireStore(); if (s.derniere !== id) { s.derniere = id; ecrireStore(s); } }
@@ -98,6 +98,14 @@
   // ---------- 3. Catalogue et colonne de gauche ----------
   function categorie(id) { return D.categories.filter(function (c) { return c.id === id; })[0] || null; }
   function fichesDe(cat) { return cat.groupes.reduce(function (a, g) { return a.concat(g.fiches); }, []); }
+  // Matériel : si on n'en a pas, les fiches qui demandent de vrais haltères / élastiques sont masquées.
+  function visible(id) { var f = D.fiches[id]; return !!f && (reglages().materiel || !(f.materiel >= 2)); }
+  var MAT = ['Sans matériel', 'Matériel maison', 'Haltères · élastique'];
+  function pastilleMat(f) { return f.categorie === 'sport' || f.categorie === 'soins' ? '<span class="mat mat' + (f.materiel || 0) + '">' + MAT[f.materiel || 0] + '</span>' : ''; }
+  function boutonMateriel() {
+    return '<label class="bascule bascule-mat"><input type="checkbox" data-mat' + (reglages().materiel ? ' checked' : '') + '><span class="b-ui" aria-hidden="true"></span>' +
+      '<span><b>J\'ai du matériel</b><small>haltères, élastique, barre. Désactivé : on ne montre que les fiches sans matériel.</small></span></label>';
+  }
   function etiquetteSeance(f) {
     var s = f.seance;
     if (s.mode === 'circuit') return s.effort + '″ / ' + s.recup + '″';
@@ -112,11 +120,12 @@
       '<div class="cote-outils"><button type="button" class="cote-rech" data-c="recherche">' + ICO.loupe + '<span>Rechercher</span></button>' +
       '<a class="cote-plan" href="#/planning" data-onglet="planning">' + ICO.plan + '<span>Planning</span></a></div>';
     D.categories.forEach(function (c) {
-      var ouvert = c.id === actif, n = fichesDe(c).length;
+      var ouvert = c.id === actif, n = fichesDe(c).filter(visible).length;
       h += '<div class="cote-cat' + (ouvert ? ' ouvert' : '') + '" data-cat="' + c.id + '"><a class="cote-titre" href="#/' + c.id + '">' + ICO[c.id] + '<span>' + c.nom + '</span><em>' + n + '</em><i class="cote-fl" aria-hidden="true"></i></a>';
       if (ouvert) c.groupes.forEach(function (g) {
+        var ids = g.fiches.filter(visible); if (!ids.length) return;
         h += '<div class="cote-groupe">' + esc(g.nom) + '</div>';
-        g.fiches.forEach(function (id) {
+        ids.forEach(function (id) {
           h += '<a class="cote-fiche" href="#/fiche/' + id + '" data-fiche="' + id + '">' + esc(D.fiches[id].nom) + '<small>' + D.fiches[id].exos + '</small></a>';
         });
       });
@@ -139,7 +148,7 @@
       '<div class="pic">' + f.vignette + '</div>' +
       '<div class="ligne-txt"><div class="ligne-nom">' + esc(f.nom) + '</div>' +
       '<div class="ligne-titre">' + esc(f.titre) + '</div>' +
-      '<div class="ligne-sous">' + pluriel(f.exos, 'exercice') +
+      '<div class="ligne-sous">' + pastilleMat(f) + pluriel(f.exos, 'exercice') +
       (f.seance.mode === 'circuit' ? ' · <span class="puce">' + ICO.chrono + etiquetteSeance(f) + '</span>' : '') +
       (faits ? ' · <span class="ok">✓ ' + faits + ' aujourd\'hui</span>' : '') + '</div></div>' +
       '<span class="chevron" aria-hidden="true"></span></a>';
@@ -158,10 +167,10 @@
       (auj.length ? 'Aujourd\'hui : ' + auj.map(function (x) { return (x.fait ? '✓ ' : '') + (D.fiches[x.f] ? esc(D.fiches[x.f].nom) : ''); }).join(', ') : 'Programme tes séances ou laisse-toi guider') +
       '</div></div><span class="chevron" aria-hidden="true"></span></a>';
     h += '<div class="tuiles">' + D.categories.map(function (c) {
-      var ids = fichesDe(c);
+      var ids = fichesDe(c).filter(visible);
       return '<a class="tuile" data-cat="' + c.id + '" href="#/' + c.id + '"><div class="tuile-ico">' + ICO[c.id] + '</div>' +
         '<div><div class="tuile-nom">' + c.nom + '</div><div class="tuile-accroche">' + c.accroche + '</div>' +
-        '<div class="tuile-detail">' + pluriel(ids.length, 'fiche') + ' · ' + c.groupes.map(function (g) { return g.nom; }).join(', ') + '</div></div>' +
+        '<div class="tuile-detail">' + pluriel(ids.length, 'fiche') + ' · ' + c.groupes.filter(function (g) { return g.fiches.some(visible); }).map(function (g) { return g.nom; }).join(', ') + '</div></div>' +
         '<span class="chevron" aria-hidden="true"></span></a>';
     }).join('') + '</div>';
     if (faits) h += '<div class="stat"><b>' + faits + '</b><div><strong>' + (faits > 1 ? 'exercices faits' : 'exercice fait') + ' aujourd\'hui.</strong> Chaque séance compte !</div></div>';
@@ -177,8 +186,10 @@
   function ecranCategorie(cat) {
     var t = INTRO[cat.id];
     var h = '<div class="ecran">' + hero(t[0], t[1], t[2]);
+    if (cat.id === 'sport') h += '<div class="mat-choix">' + boutonMateriel() + '</div>';
     cat.groupes.forEach(function (g) {
-      h += section(g.nom.toUpperCase()) + '<div class="liste">' + g.fiches.map(function (id) { return carteFiche(D.fiches[id]); }).join('') + '</div>';
+      var ids = g.fiches.filter(visible); if (!ids.length) return;
+      h += section(g.nom.toUpperCase()) + '<div class="liste">' + ids.map(function (id) { return carteFiche(D.fiches[id]); }).join('') + '</div>';
     });
     if (cat.id === 'soins') h += '<div class="avertissement">Ces fiches ne remplacent pas un avis médical : demande l\'avis de ton médecin et de ton kiné avant de commencer, et consulte si la douleur persiste ou s\'aggrave.</div>';
     return h + '</div>';
@@ -839,23 +850,23 @@
         '<button type="button" class="plan-x" data-pl="retirer" data-id="' + it.id + '" aria-label="Retirer">' + ICO.x + '</button></div>';
     }).join('') : '<p class="plan-vide">Rien de prévu ce jour-là.</p>') + '</div>';
     h += '<div class="plan-ajout"><label for="plan-sel">Ajouter une séance</label><select id="plan-sel"><option value="">Choisir une fiche…</option>' +
-      D.categories.map(function (c) { return '<optgroup label="' + esc(c.nom) + '">' + fichesDe(c).map(function (id) { return '<option value="' + id + '">' + esc(D.fiches[id].nom) + '</option>'; }).join('') + '</optgroup>'; }).join('') +
+      D.categories.map(function (c) { return '<optgroup label="' + esc(c.nom) + '">' + fichesDe(c).filter(visible).map(function (id) { return '<option value="' + id + '">' + esc(D.fiches[id].nom) + '</option>'; }).join('') + '</optgroup>'; }).join('') +
       '</select><button type="button" class="btn" data-pl="ajouter">Ajouter</button></div>';
     return h + '</div>';
   }
   // Objectifs → fiches utiles. Chaque objectif propose SES fiches, que l'on peut cocher une à une.
   var OBJECTIFS = [
-    { id: 'muscle', nom: 'Me muscler', fiches: ['pecs', 'dos', 'jambes', 'epaules', 'biceps', 'abdos-soft'] },
-    { id: 'course', nom: 'Courir mieux', fiches: ['renfo-coureur', 'gainage-coureur', 'echauffement-cardio', 'hanches', 'retour-calme'] },
-    { id: 'forme', nom: 'Rester en forme', fiches: ['express', 'abdos-circuit', 'echauffement-renfo', 'global', 'retour-calme'] },
-    { id: 'souple', nom: 'Gagner en souplesse', fiches: ['etirements-dos', 'hanches', 'global', 'bureau', 'retour-calme'] },
-    { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'respirer-dormir', 'coucher', 'respiration'] },
+    { id: 'muscle', nom: 'Me muscler', fiches: ['pecs', 'dos', 'jambes', 'epaules', 'biceps', 'abdos-soft', 'corps-fullbody', 'corps-jambes'] },
+    { id: 'course', nom: 'Courir mieux', fiches: ['renfo-coureur', 'gainage-coureur', 'corps-cardio', 'echauffement-cardio', 'hanches', 'retour-calme', 'etirements-jambes'] },
+    { id: 'forme', nom: 'Rester en forme', fiches: ['express', 'corps-fullbody', 'corps-cardio', 'abdos-circuit', 'echauffement-renfo', 'global', 'retour-calme'] },
+    { id: 'souple', nom: 'Gagner en souplesse', fiches: ['etirements-dos', 'hanches', 'global', 'etirements-jambes', 'bureau', 'retour-calme'] },
+    { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'relax-coherence', 'relax-corps', 'respirer-dormir', 'coucher', 'respiration'] },
     { id: 'apnee', nom: 'Apnée et souffle', fiches: ['apnee', 'souffle-sport', 'respiration', 'hanches'] },
-    { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet'], aucune: true, soin: true, aide: 'Choisis la zone à soigner : seules les fiches cochées seront programmées.' },
+    { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet', 'soin-dos', 'soin-nuque', 'soin-genou', 'soin-cheville'], aucune: true, soin: true, aide: 'Choisis la zone à soigner : seules les fiches cochées seront programmées.' },
     { id: 'perso', nom: 'Je choisis mes fiches', fiches: null, aucune: true, aide: 'Coche toutes les fiches que tu veux voir tourner dans ton planning.' }
   ];
   function objectif(id) { return OBJECTIFS.filter(function (o) { return o.id === id; })[0]; }
-  function fichesObjectif(o) { return o.fiches ? o.fiches.filter(function (f) { return D.fiches[f]; }) : Object.keys(D.fiches); }
+  function fichesObjectif(o) { return (o.fiches || Object.keys(D.fiches)).filter(visible); }
   var assist = { obj: ['forme'], fiches: {}, jours: [0, 2, 4], semaines: 4, douce: true, soinFreq: 'jour', mode: 'remplacer' };
   var dlgAssist = $('assistant');
   function cocherDefaut(id) { var o = objectif(id); assist.fiches[id] = o.aucune ? [] : fichesObjectif(o).slice(); }
@@ -874,7 +885,7 @@
     var fin = ajouterJours(debut, a.semaines * 7), out = {};
     var rot = [], soins = [];
     a.obj.forEach(function (id) {
-      var o = objectif(id), l = (a.fiches[id] || []).filter(function (f) { return D.fiches[f]; });
+      var o = objectif(id), l = (a.fiches[id] || []).filter(visible);
       if (o.soin) soins = soins.concat(l); else if (l.length) rot.push(l);
     });
     var cptObj = 0, cptF = rot.map(function () { return 0; }), derniere = '';
@@ -983,6 +994,7 @@
     var h = '<div class="menu-in"><a href="#/" data-m="aller">' + ICO.maison + 'Accueil</a><a href="#/planning" data-m="aller">' + ICO.plan + 'Planning</a>' +
       '<button type="button" data-m="recherche">' + ICO.loupe + 'Rechercher</button><div class="menu-sep"></div>' +
       D.categories.map(function (c) { return '<a href="#/' + c.id + '" data-m="aller" data-cat="' + c.id + '">' + ICO[c.id] + c.nom + '</a>'; }).join('') + '<div class="menu-sep"></div>' +
+      boutonMateriel() + '<div class="menu-sep"></div>' +
       '<button type="button" data-m="voix">' + ICO.son + 'Son et voix</button>' +
       (courant ? '<button type="button" data-m="pdf">' + ICO.pdf + 'Exporter en PDF</button>' : '') +
       (!btnInstaller.hidden ? '<button type="button" data-m="installer">' + ICO.telecharger + 'Installer l\'app</button>' : '') + '</div>';
@@ -996,6 +1008,12 @@
     else if (a === 'voix') ouvrirVoix();
     else if (a === 'pdf') imprimer();
     else if (a === 'installer') btnInstaller.click();
+  });
+  document.addEventListener('change', function (e) {
+    if (!e.target.matches || !e.target.matches('input[data-mat]')) return;
+    var r = reglages(); r.materiel = e.target.checked; enregistrerReglages(r);
+    document.querySelectorAll('input[data-mat]').forEach(function (c) { c.checked = r.materiel; });
+    route();
   });
   var sansAccent = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
   var indexRech = null;
@@ -1015,7 +1033,7 @@
   }
   function majRecherche(q) {
     q = sansAccent(q.trim());
-    var res = indexRech.filter(function (x) { return !q || x.txt.indexOf(q) >= 0; });
+    var res = indexRech.filter(function (x) { return visible(x.f.id) && (!q || x.txt.indexOf(q) >= 0); });
     $('rech-res').innerHTML = res.length ? res.map(function (x) {
       var hit = q ? x.exos.filter(function (t) { return sansAccent(t).indexOf(q) >= 0; }).slice(0, 3) : [];
       return '<a class="rech-ligne" data-cat="' + x.f.categorie + '" href="#/fiche/' + x.f.id + '" data-q="aller"><i></i><span><b>' + esc(x.f.nom) + '</b><small>' + esc(NOMS_CAT[x.f.categorie]) + ' · ' + pluriel(x.f.exos, 'exercice') + (hit.length ? ' · ' + esc(hit.join(', ')) : '') + '</small></span></a>';

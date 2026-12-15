@@ -514,3 +514,11 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
 .alerte{margin:0;color:#C0264B;font-weight:700;font-size:14px}
 .apercu{display:grid;gap:4px}.apercu div{display:flex;gap:10px;background:#F4F6FD;border-radius:8px;padding:6px 10px;font-size:14px}.apercu b{width:52px;flex:none}
 .seg button small{font-size:12px;opacity:.7}
+
+/* Matériel : pastilles et interrupteur */
+.mat{display:inline-block;white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;border:1.5px solid var(--nuit);border-radius:7px;padding:0 6px;margin-right:6px;line-height:1.5;vertical-align:1px;color:var(--nuit);background:#fff}
+.mat0{background:#E7FBEF;border-color:#1E9E57;color:#0E6B39}
+.mat2{background:#FFF6CC}
+.mat-choix{margin:14px 0 4px;padding:10px 14px;border:2px solid var(--nuit);border-radius:12px;background:#fff}
+.menu-in .bascule-mat{padding:10px 14px;margin:4px 0}
+.menu-in .bascule-mat small{max-width:230px}
