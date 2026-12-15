@@ -147,8 +147,8 @@
     return '<a class="ligne' + (grande ? ' grande' : '') + '" data-cat="' + f.categorie + '" href="#/fiche/' + f.id + '">' +
       '<div class="pic">' + f.vignette + '</div>' +
       '<div class="ligne-txt"><div class="ligne-nom">' + esc(f.nom) + '</div>' +
-      '<div class="ligne-titre">' + esc(f.titre) + '</div>' +
-      '<div class="ligne-sous">' + pastilleMat(f) + pluriel(f.exos, 'exercice') +
+      (f.titre.toLowerCase() !== f.nom.toLowerCase() ? '<div class="ligne-titre">' + esc(f.titre) + '</div>' : '') +
+      '<div class="ligne-sous">' + (grande ? '' : pastilleMat(f)) + pluriel(f.exos, 'exercice') +
       (f.seance.mode === 'circuit' ? ' · <span class="puce">' + ICO.chrono + etiquetteSeance(f) + '</span>' : '') +
       (faits ? ' · <span class="ok">✓ ' + faits + ' aujourd\'hui</span>' : '') + '</div></div>' +
       '<span class="chevron" aria-hidden="true"></span></a>';

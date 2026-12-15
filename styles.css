@@ -522,3 +522,6 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
 .mat-choix{margin:14px 0 4px;padding:10px 14px;border:2px solid var(--nuit);border-radius:12px;background:#fff}
 .menu-in .bascule-mat{padding:10px 14px;margin:4px 0}
 .menu-in .bascule-mat small{max-width:230px}
+
+.duo>div{display:flex;flex-direction:column}
+.duo>div>.ligne{flex:1}
