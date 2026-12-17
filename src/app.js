@@ -920,9 +920,9 @@
   var OBJECTIFS = [
     { id: 'muscle', nom: 'Me muscler', fiches: ['pecs', 'dos', 'jambes', 'epaules', 'biceps', 'abdos-soft', 'corps-fullbody', 'corps-jambes'] },
     { id: 'course', nom: 'Courir mieux', fiches: ['renfo-coureur', 'gainage-coureur', 'corps-cardio', 'echauffement-cardio', 'hanches', 'retour-calme', 'etirements-jambes'] },
-    { id: 'forme', nom: 'Rester en forme', fiches: ['express', 'corps-fullbody', 'corps-cardio', 'abdos-circuit', 'echauffement-renfo', 'global', 'retour-calme'] },
+    { id: 'forme', nom: 'Rester en forme', fiches: ['express', 'relax-energie', 'corps-fullbody', 'corps-cardio', 'abdos-circuit', 'echauffement-renfo', 'global', 'retour-calme'] },
     { id: 'souple', nom: 'Gagner en souplesse', fiches: ['etirements-dos', 'hanches', 'global', 'etirements-jambes', 'bureau', 'retour-calme'] },
-    { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'relax-coherence', 'relax-corps', 'respirer-dormir', 'coucher', 'respiration'] },
+    { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'relax-presence', 'relax-coherence', 'relax-corps', 'respirer-dormir', 'coucher', 'respiration'] },
     { id: 'apnee', nom: 'Apnée et souffle', fiches: ['apnee', 'souffle-sport', 'respiration', 'hanches'] },
     { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet', 'soin-dos', 'soin-nuque', 'soin-genou', 'soin-cheville'], aucune: true, soin: true, aide: 'Choisis la zone à soigner : seules les fiches cochées seront programmées.' },
     { id: 'perso', nom: 'Je choisis mes fiches', fiches: null, aucune: true, aide: 'Coche toutes les fiches que tu veux voir tourner dans ton planning.' }
