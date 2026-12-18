@@ -1201,7 +1201,7 @@
     dessinerCote(cat === 'planning' ? '' : cat);
     vue.innerHTML = html;
     titreBarre.textContent = titre;
-    document.title = titre === 'Feel Good' ? 'Feel Good' : titre + ' · Feel Good';
+    document.title = titre === 'Feel Good' ? 'Feel Good : Forme' : titre + ' · Feel Good';
     btnRetour.hidden = !retour;
     btnRetour.dataset.vers = retour || '';
     Array.prototype.forEach.call(document.querySelectorAll('.onglets a'), function (a) {
