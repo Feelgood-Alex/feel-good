@@ -96,7 +96,7 @@ body[data-cat=""] .hero::before{background:#2EE07A}body[data-cat=""] .hero::afte
 .mini-titre{font-family:var(--bc);font-weight:800;font-size:14px;letter-spacing:1px;text-transform:uppercase;color:var(--gris);margin:0 0 6px 4px}
 
 .duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
-.tuiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.tuiles{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}   /* une catégorie par ligne, pleine largeur */
 .tuile{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;min-height:120px;padding:16px 16px 16px 18px;border-radius:14px;
   background:#fff;border:2px solid var(--nuit);color:var(--nuit);text-decoration:none;transition:transform .12s ease,box-shadow .12s ease}
 .tuile::after{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--acc)}

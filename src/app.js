@@ -159,10 +159,6 @@
     var faits = faitsDuJour().length, sug = suggestion(), der = lireStore().derniere;
     var h = '<div class="ecran">' +
       hero('Sport · Soins · Étirements · Relax', 'Feel <span>Good</span>', 'Choisis une fiche, touche un exercice pour le voir en grand, ou lance la séance guidée : le minuteur s\'occupe du rythme.');
-    h += '<div class="duo">' +
-      '<div><div class="mini-titre">' + sug.quand + '</div>' + carteFiche(D.fiches[sug.id], true) + '</div>' +
-      (der && D.fiches[der] && der !== sug.id ? '<div><div class="mini-titre">Reprendre</div>' + carteFiche(D.fiches[der], true) + '</div>' : '') +
-      '</div>';
     var auj = lirePlan().plan.seances[jour()] || [];
     h += '<a class="tuile tuile-plan" href="#/planning"><div class="tuile-ico">' + ICO.plan + '</div><div><div class="tuile-nom">Planning</div><div class="tuile-accroche">' +
       (auj.length ? 'Aujourd\'hui : ' + auj.map(function (x) { return (x.fait ? '✓ ' : '') + (D.fiches[x.f] ? esc(D.fiches[x.f].nom) : ''); }).join(', ') : 'Programme tes séances ou laisse-toi guider') +
