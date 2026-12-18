@@ -1332,6 +1332,8 @@
       'Touche <b>« Installer l\'application »</b> ou <b>« Ajouter à l\'écran d\'accueil »</b> (Samsung Internet : « Ajouter la page à », puis « Écran d\'accueil »).',
       'Confirme : l\'icône Feel Good apparaît sur ton écran.'
     ];
+    var LIEN = 'https://feelgood-alex.github.io/feel-good/';
+    etapes[0] += '<div class="lien-copie"><code>' + LIEN + '</code><button type="button" data-i="copier" data-lien="' + LIEN + '">Copier le lien</button></div>';
     dlgInstall.innerHTML = '<div class="f-corps"><div class="f-haut"><span class="f-ou">Installer l\'app</span>' +
       '<button type="button" class="f-fermer" data-i="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
       '<h2 class="f-titre" id="installation-titre">Feel Good sur ton écran d\'accueil</h2>' +
@@ -1341,7 +1343,18 @@
       (estIOS && !estIPad ? '<div class="fleche-bas" aria-hidden="true">↓</div>' : '') + '</div>';
     dlgInstall.showModal();
   }
+  function copierRepli(t) {
+    var x = document.createElement('textarea'); x.value = t; x.style.position = 'fixed'; x.style.opacity = '0';
+    document.body.appendChild(x); x.select(); try { document.execCommand('copy'); } catch (_) {} x.remove();
+  }
   dlgInstall.addEventListener('click', function (e) {
+    var cp = e.target.closest('[data-i="copier"]');
+    if (cp) {
+      var ok = function () { cp.textContent = 'Lien copié ✓'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cp.dataset.lien).then(ok, function () { copierRepli(cp.dataset.lien); ok(); });
+      else { copierRepli(cp.dataset.lien); ok(); }
+      return;
+    }
     if (e.target === dlgInstall || e.target.closest('[data-i="fermer"]')) dlgInstall.close();
   });
   document.addEventListener('click', function (e) {

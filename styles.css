@@ -547,3 +547,7 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
 .bandeau-install .btn-i{flex:none;height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--acc);color:var(--nuit);font-weight:700;cursor:pointer}
 .bandeau-install .x{flex:none;width:34px;height:44px;border:0;background:none;color:#9AA8D8;font-size:22px;padding:0;cursor:pointer}
 @media print{.bandeau-install{display:none}}
+
+.lien-copie{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.lien-copie code{flex:1 1 180px;min-width:0;word-break:break-all;font-size:13px;background:#fff;border-radius:8px;padding:8px 10px;color:var(--nuit)}
+.lien-copie button{flex:none;height:40px;padding:0 14px;border:0;border-radius:10px;background:var(--nuit);color:var(--acc);font-weight:700;cursor:pointer}
