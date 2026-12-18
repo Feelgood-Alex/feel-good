@@ -399,8 +399,9 @@ html{-webkit-tap-highlight-color:transparent}
   .app{display:block}
   .cote,.barre,.onglets,.outils,.feuille,.seance{display:none !important}
   .fiche-page{max-width:none;padding:0}
-  .fiche-part{break-inside:auto}
-  .fiche-part+.fiche-part{break-before:page;margin-top:0}   /* verso sur la page suivante (recto verso) */
+  .fiche-page>.fiche{display:block}   /* WebKit ignore les sauts de page entre éléments d'un conteneur flex */
+  .fiche-part{break-inside:auto;gap:8px}   /* un peu plus serré : le verso (avec sa dernière ligne) tient sur sa page, même dans l'app Mac */
+  .fiche-part+.fiche-part{break-before:page;page-break-before:always;margin-top:0}   /* verso sur la page suivante (recto verso) */
   .fiche .card,.fiche .cardv,.fiche .mini,.fiche .rc,.fiche .lvl,.fiche .sec{break-inside:avoid}
   .fiche .sec{break-after:avoid}
   .fiche .ex{cursor:auto}
@@ -487,7 +488,7 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
   .verso-auto h2 span{color:var(--a2)}
   .va-tete p{margin:0;font-family:system-ui,sans-serif;font-size:13px;color:#555}
   .va-tab{width:100%;border-collapse:collapse;font-family:system-ui,sans-serif;font-size:14px}
-  .va-tab td{border-bottom:1px solid #D5DBEE;padding:9px 6px;vertical-align:middle}
+  .va-tab td{border-bottom:1px solid #D5DBEE;padding:4px 6px;vertical-align:middle}
   .va-tab em{display:block;font-style:normal;color:#444;font-size:12px;line-height:1.35;margin-top:2px}
   .va-sec td{background:var(--pale);font-weight:800;text-transform:uppercase;letter-spacing:.6px;font-size:12px;color:var(--a2-f);padding:5px 8px}
   .va-n{width:32px;font-weight:900;color:var(--a2);font-size:16px}
@@ -495,8 +496,9 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
   .va-d{white-space:nowrap;font-weight:700;color:var(--a2-f)}
   .va-c{white-space:nowrap;text-align:right;width:84px}
   .va-c i{display:inline-block;width:18px;height:18px;border:2px solid var(--a2);border-radius:4px;margin-left:5px}
-  .va-notes{margin-top:18px;font-family:system-ui,sans-serif;font-size:13px}
-  .va-notes div{height:30px;border-bottom:1px solid #9AA6CC}
+  .va-notes{margin-top:10px;font-family:system-ui,sans-serif;font-size:13px}
+  .va-notes div:nth-of-type(n+4){display:none}
+  .va-notes div{height:24px;border-bottom:1px solid #9AA6CC}
   .va-pied{margin-top:16px;font-family:system-ui,sans-serif;font-size:13px;color:#444}
 }
 .btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}

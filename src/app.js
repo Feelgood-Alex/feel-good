@@ -1143,7 +1143,7 @@
   // Impression : toujours UNE feuille A4 recto verso (2 pages).
   //  - fiche à 2 parties : recto et verso sont réduits au besoin pour tenir chacun sur une page ;
   //  - fiche à 1 partie : la fiche en recto, et au verso un « pense-bête » généré (exercices, cases à cocher, notes).
-  var H_PAGE = 1020;   // hauteur utile d'une page A4 (marges 10 mm) en pixels, avec une petite réserve
+  var H_PAGE = 940;   // hauteur utile d'une page A4 (marges 10 mm) en pixels, avec une petite réserve
   function preparerImpression() {
     if (!courant) return;
     var page = vue.querySelector('.fiche-page'), fiche = vue.querySelector('.fiche');
@@ -1168,7 +1168,7 @@
   }
   function versoAuto(f) {
     var exos = f.exercices || [], sec = null;
-    var h = '<div class="va-tete"><div class="va-k">' + esc(NOMS_CAT[f.categorie]) + ' · Pense-bête</div><h2>' + esc(f.nom) + (sansAccent(f.nom) === sansAccent(f.titre) ? '' : ' <span>' + esc(f.titre) + '</span>') + '</h2><p>' + pluriel(exos.length, 'exercice') + ' · ' + esc(etiquetteSeance(f)) + '. Coche au fur et à mesure.</p></div><table class="va-tab"><tbody>';
+    var h = '<div class="va-tete"><div class="va-k">' + esc(NOMS_CAT[f.categorie]) + ' · Pense-bête</div><h2>' + (sansAccent(f.titre).indexOf(sansAccent(f.nom)) === 0 ? esc(f.titre) : esc(f.nom) + ' <span>' + esc(f.titre) + '</span>') + '</h2><p>' + pluriel(exos.length, 'exercice') + ' · ' + esc(etiquetteSeance(f)) + '. Coche au fur et à mesure.</p></div><table class="va-tab"><tbody>';
     exos.forEach(function (x, i) {
       if (x.section !== sec) { sec = x.section; h += '<tr class="va-sec"><td colspan="4">' + esc(sec || 'Exercices') + '</td></tr>'; }
       h += '<tr><td class="va-n">' + esc(x.num || (i + 1)) + '</td><td><b>' + esc(x.titre) + '</b>' + (x.eq ? '<small>' + esc(x.eq) + '</small>' : '') + '<em>' + esc(texteDescription(x, 30)) + '</em></td><td class="va-d">' + esc(x.dose) + '</td><td class="va-c"><i></i><i></i><i></i></td></tr>';
