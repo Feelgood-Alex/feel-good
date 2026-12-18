@@ -1,7 +1,7 @@
 /* Feel Good sur iPhone : garde l'app sur le téléphone pour qu'elle marche sans réseau (salle de sport, avion…).
    VERSION est remplacée à chaque publication par outils/publier-iphone.sh : le téléphone télécharge alors
    la nouvelle version en arrière-plan et l'affiche à la navigation suivante. */
-var VERSION = '20261218-0943-03358105';
+var VERSION = '20261218-1002-274ba765';
 var CACHE = 'feel-good-' + VERSION;
 var FICHIERS = ['./', 'index.html', 'styles.css', 'src/fiches.js', 'src/app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

@@ -372,7 +372,8 @@
     autres.forEach(function (x, i) {
       var routine = mode !== 'series' || x.mini;
       if (i > 0 || circuit.length) {
-        if (routine) E.push({ type: 'transition', dur: 8, x: x, label: 'Mets-toi en place' });
+        var apresMini = i > 0 && autres[i - 1].mini && !x.mini;   // après l'échauffement : on enchaîne, pas de repos
+        if (routine || apresMini) E.push({ type: 'transition', dur: 8, x: x, label: 'Mets-toi en place' });
         else E.push({ type: 'repos', dur: cfg.repos, x: x, label: 'Repos' });
       }
       var d = lireDose(x.dose), souffle = lireSouffle(x.descTexte);
@@ -408,6 +409,7 @@
     var niveauDefaut = s.niveaux.length ? s.niveaux[Math.min(1, s.niveaux.length - 1)] : null;
     if (s.presets.length) {
       s.presets[0].nums.forEach(function (n) { exos.forEach(function (x, i) { if (x.num === n) choix[i] = true; }); });
+      exos.forEach(function (x, i) { if (x.mini) choix[i] = true; });   // échauffement et retour au calme inclus
     } else if (niveauDefaut && niveauDefaut.n) {
       exos.forEach(function (x, i) { if (!x.mini && !exclus(x) && i < niveauDefaut.n) choix[i] = true; });
     } else {
@@ -424,7 +426,7 @@
   function appliquerNiveau(o) {
     prep.niveau = o.nom;
     if (o.tours) prep.tours = o.tours;
-    if (o.nums) { prep.choix = {}; prep.exos.forEach(function (x, i) { if (o.nums.indexOf(x.num) >= 0) prep.choix[i] = true; }); }
+    if (o.nums) { prep.choix = {}; prep.exos.forEach(function (x, i) { if (x.mini || o.nums.indexOf(x.num) >= 0) prep.choix[i] = true; }); }
     if (o.n) { prep.choix = {}; prep.exos.forEach(function (x, i) { if (!x.mini && i < o.n) prep.choix[i] = true; }); }
   }
   function dessinerReglage() {
@@ -950,13 +952,13 @@
   }
   // Objectifs → fiches utiles. Chaque objectif propose SES fiches, que l'on peut cocher une à une.
   var OBJECTIFS = [
-    { id: 'muscle', nom: 'Me muscler', fiches: ['pecs', 'dos', 'jambes', 'epaules', 'biceps', 'abdos-soft', 'corps-fullbody', 'corps-jambes'] },
+    { id: 'muscle', nom: 'Me muscler', fiches: ['pecs', 'dos', 'jambes', 'epaules', 'biceps', 'abdos-soft', 'corps-fullbody', 'corps-pecs', 'corps-dos', 'corps-epaules', 'corps-bras', 'corps-jambes'] },
     { id: 'course', nom: 'Courir mieux', fiches: ['renfo-coureur', 'gainage-coureur', 'corps-cardio', 'echauffement-cardio', 'hanches', 'retour-calme', 'etirements-jambes'] },
     { id: 'forme', nom: 'Rester en forme', fiches: ['express', 'relax-energie', 'corps-fullbody', 'corps-cardio', 'abdos-circuit', 'echauffement-renfo', 'global', 'retour-calme'] },
     { id: 'souple', nom: 'Gagner en souplesse', fiches: ['etirements-dos', 'hanches', 'global', 'etirements-jambes', 'bureau', 'retour-calme'] },
     { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'relax-presence', 'relax-coherence', 'relax-corps', 'respirer-dormir', 'coucher', 'respiration'] },
     { id: 'apnee', nom: 'Apnée et souffle', fiches: ['apnee', 'souffle-sport', 'respiration', 'hanches'] },
-    { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet', 'soin-dos', 'soin-nuque', 'soin-genou', 'soin-cheville'], aucune: true, soin: true, aide: 'Choisis la zone à soigner : seules les fiches cochées seront programmées.' },
+    { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet', 'soin-dos', 'soin-nuque', 'soin-genou', 'soin-rotule', 'soin-cheville'], aucune: true, soin: true, aide: 'Choisis la zone à soigner : seules les fiches cochées seront programmées.' },
     { id: 'perso', nom: 'Je choisis mes fiches', fiches: null, aucune: true, aide: 'Coche toutes les fiches que tu veux voir tourner dans ton planning.' }
   ];
   function objectif(id) { return OBJECTIFS.filter(function (o) { return o.id === id; })[0]; }
