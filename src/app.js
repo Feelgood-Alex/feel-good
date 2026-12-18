@@ -122,12 +122,12 @@
       '<a class="cote-plan" href="#/planning" data-onglet="planning">' + ICO.plan + '<span>Planning</span></a></div>';
     D.categories.forEach(function (c) {
       var ouvert = c.id === actif, n = fichesDe(c).filter(visible).length;
-      h += '<div class="cote-cat' + (ouvert ? ' ouvert' : '') + '" data-cat="' + c.id + '"><a class="cote-titre" href="#/' + c.id + '">' + ICO[c.id] + '<span>' + c.nom + '</span><em>' + n + '</em><i class="cote-fl" aria-hidden="true"></i></a>';
+      h += '<div class="cote-cat' + (ouvert ? ' ouvert' : '') + '" data-cat="' + c.id + '"><a class="cote-titre" href="#/' + c.id + '">' + ICO[c.id] + '<span>' + c.nom + '</span><i class="cote-fl" aria-hidden="true"></i></a>';
       if (ouvert) c.groupes.forEach(function (g) {
         var ids = g.fiches.filter(visible); if (!ids.length) return;
         h += '<div class="cote-groupe">' + esc(g.nom) + '</div>';
         ids.forEach(function (id) {
-          h += '<a class="cote-fiche" href="#/fiche/' + id + '" data-fiche="' + id + '">' + esc(D.fiches[id].nom) + '<small>' + D.fiches[id].exos + '</small></a>';
+          h += '<a class="cote-fiche" href="#/fiche/' + id + '" data-fiche="' + id + '">' + esc(D.fiches[id].nom) + '</a>';
         });
       });
       h += '</div>';
