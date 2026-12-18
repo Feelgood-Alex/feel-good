@@ -159,6 +159,7 @@
     var faits = faitsDuJour().length, sug = suggestion(), der = lireStore().derniere;
     var h = '<div class="ecran">' +
       hero('Sport · Soins · Étirements · Relax', 'Feel <span>Good</span>', 'Choisis une fiche, touche un exercice pour le voir en grand, ou lance la séance guidée : le minuteur s\'occupe du rythme.');
+    h += bandeauInstallation();
     var auj = lirePlan().plan.seances[jour()] || [];
     h += '<a class="tuile tuile-plan" href="#/planning"><div class="tuile-ico">' + ICO.plan + '</div><div><div class="tuile-nom">Planning</div><div class="tuile-accroche">' +
       (auj.length ? 'Aujourd\'hui : ' + auj.map(function (x) { return (x.fait ? '✓ ' : '') + (D.fiches[x.f] ? esc(D.fiches[x.f].nom) : ''); }).join(', ') : 'Programme tes séances ou laisse-toi guider') +
@@ -1291,9 +1292,17 @@
   function estInstallee() {
     return !!window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   }
-  function majBoutonInstaller() {
-    btnInstaller.hidden = !(!pont && /^https?:$/.test(location.protocol) && !estInstallee() &&
-      (estIOS || !!invite || navigator.maxTouchPoints > 0));
+  var bureau = !estIOS && !/Android|Mobi/i.test(UA);
+  function installable() {
+    return !pont && /^https?:$/.test(location.protocol) && !estInstallee() &&
+      (estIOS || !!invite || navigator.maxTouchPoints > 0 || (bureau && /Chrome|Edg\/|Safari|Firefox/.test(UA)));
+  }
+  function majBoutonInstaller() { btnInstaller.hidden = !installable(); if ((location.hash === '' || location.hash === '#/') && !document.querySelector('.bandeau-install') !== !bandeauInstallation()) route(); }
+  function bandeauInstallation() {
+    var vu = +localStorage.getItem('feel-good-bandeau') || 0;
+    if (!installable() || bureau || Date.now() - vu < 7 * 864e5) return '';
+    return '<div class="bandeau-install"><div><b>Mets Feel Good sur ton écran d\'accueil</b><span>Une icône, un toucher : tes séances sont toujours sur toi.</span></div>' +
+      '<button type="button" class="btn-i" data-ban="installer">Installer</button><button type="button" class="x" data-ban="plus-tard" aria-label="Plus tard">×</button></div>';
   }
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); invite = e; majBoutonInstaller(); });
   window.addEventListener('appinstalled', function () { invite = null; majBoutonInstaller(); });
@@ -1308,7 +1317,13 @@
   });
   function guideInstallation() {
     var autreAppli = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|LinkedInApp|Twitter|GSA\//i.test(UA);
-    var etapes = estIOS ? [
+    localStorage.setItem('feel-good-guide-vu', '1');
+    var etapes = bureau ? [
+      'Ouvre ce lien dans <b>Edge</b> ou <b>Chrome</b> (sur Mac : <b>Safari</b> convient aussi).',
+      'Clique sur l\'icône <b>Installer</b> à droite de la barre d\'adresse (un écran avec une flèche). Sinon : menu <b>⋯</b> ou <b>⋮</b>, puis <b>« Applications »</b> et <b>« Installer »</b> (Safari : menu <b>Fichier</b>, <b>« Ajouter au Dock »</b>).',
+      'Confirme. Feel Good s\'ouvre dans sa propre fenêtre ; retrouve-le dans le menu <b>Démarrer</b> (Windows) ou le <b>Dock</b>. Tu peux l\'épingler à la barre des tâches.'
+    ] : estIOS ? [
+      'Ouvre le lien dans <b>Safari</b>. Pas dans Messages, WhatsApp ou Mail : ces apps ouvrent le lien dans une mini-fenêtre sans l\'option.',
       'Touche <b>Partager</b> <i class="partager"></i> ' + (estIPad ? 'en haut' : 'en bas') + ' de l\'écran.',
       'Touche <b>« Afficher plus »</b> (ou <b>« Plus »</b>) dans la liste des actions : « Sur l\'écran d\'accueil » s\'y cache.',
       'Touche <b>« Sur l\'écran d\'accueil »</b>, puis <b>« Ajouter »</b> en haut à droite. L\'icône Feel Good apparaît sur ton écran.'
@@ -1329,7 +1344,14 @@
   dlgInstall.addEventListener('click', function (e) {
     if (e.target === dlgInstall || e.target.closest('[data-i="fermer"]')) dlgInstall.close();
   });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-ban]'); if (!b) return;
+    if (b.dataset.ban === 'installer') btnInstaller.click();
+    else { localStorage.setItem('feel-good-bandeau', String(Date.now())); route(); }
+  });
   majBoutonInstaller();
+  // iPhone : Apple n'autorise aucun ajout automatique, le guide s'ouvre donc tout seul la première fois
+  if (estIOS && installable() && !localStorage.getItem('feel-good-guide-vu')) setTimeout(guideInstallation, 1200);
 
   window.addEventListener('hashchange', route);
   route();
