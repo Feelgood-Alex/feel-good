@@ -49,9 +49,10 @@
   }
   function reglages() {
     var r = lireStore().reglages;
-    return { bips: r.bips !== false, voix: !!r.voix, tic: !!r.tic, prepa: r.prepa || 10, voixGenre: r.voixGenre || 'f', voixNom: r.voixNom || '', vitesse: r.vitesse || 1, decrire: r.decrire !== false, materiel: r.materiel !== false };
+    return { bips: r.bips !== false, voix: r.voixChoisie ? !!r.voix : true, voixChoisie: !!r.voixChoisie, mains: r.mains !== false, tic: !!r.tic, prepa: r.prepa || 10, voixGenre: r.voixGenre || 'f', voixNom: r.voixNom || '', vitesse: r.vitesse || 1, decrire: r.decrire !== false, materiel: r.materiel !== false };
   }
-  function enregistrerReglages(r) { var s = lireStore(); s.reglages = r; ecrireStore(s); }
+  // La voix est active par défaut ; dès que l'utilisateur la règle lui-même (voixChoisie), on respecte son choix.
+  function enregistrerReglages(r) { var s = lireStore(), cur = reglages(); if (r.voix !== cur.voix) r.voixChoisie = true; s.reglages = r; ecrireStore(s); }
   function memoriserDerniere(id) { var s = lireStore(); if (s.derniere !== id) { s.derniere = id; ecrireStore(s); } }
 
   // ---------- 2. Utilitaires ----------
@@ -460,12 +461,15 @@
     });
     h += '</div></div>';
     // Sons
-    h += '<div class="rg-bloc"><div class="rg-lab">Sons</div><div class="bascules">' +
-      bascule('bips', 'Bips', 'décompte 3-2-1 et changements', r.bips) +
-      bascule('voix', 'Voix', 'annonce l\'exercice et le décompte', r.voix) +
+    h += '<div class="rg-bloc"><div class="rg-lab">Sans regarder l\'écran</div><div class="bascules">' +
+      bascule('voix', 'Voix', 'annonce l\'exercice, « dix secondes », « à mi-parcours »', r.voix) +
+      bascule('bips', 'Bips', '3-2-1 avant chaque changement, bip long au départ', r.bips) +
+      bascule('mains', 'Mains libres', 'les exercices en répétitions avancent seuls (≈ 3 s la répétition)', r.mains) +
       bascule('decrire', 'Décrire l\'exercice', 'lit la description une fois, au premier passage', r.decrire) +
       bascule('tic', 'Tic-tac', 'une pulsation par seconde pendant l\'effort', r.tic) + '</div>' +
-      '<button type="button" class="lien" data-r="voixchoix">Choisir la voix (féminine ou masculine)…</button></div>';
+      '<div class="rg-sons"><button type="button" class="btn" data-r="test">' + ICO.son + ' Tester le son</button>' +
+      '<button type="button" class="lien" data-r="voixchoix">Choisir la voix (féminine ou masculine)…</button></div>' +
+      '<p class="rg-note">iPhone : si tu n\'entends rien, monte le volume et vérifie que le commutateur latéral n\'est pas en mode silence.</p></div>';
     var E = construireEtapes(f, choisis(), { prepa: r.prepa, tours: prep.tours, repos: prep.repos });
     var n = choisis().length;
     h += '<div class="rg-pied"><div class="rg-total">' + (n ? '≈ ' + duree(dureeEstimee(E)) + '<small>' + pluriel(n, 'exercice') + '</small>' : '<small>Choisis au moins un exercice</small>') + '</div>' +
@@ -492,6 +496,7 @@
     else if (a === 'tout') { prep.exos.forEach(function (x, i) { prep.choix[i] = true; }); prep.niveau = ''; }
     else if (a === 'rien') { prep.choix = {}; prep.niveau = ''; }
     else if (a === 'voixchoix') { ouvrirVoix(); return; }
+    else if (a === 'test') { son.init(); son.silence(); debloquerVoix(); son.effort(); parler('Voici ta voix. Trois, deux, un : les bips te préviennent avant chaque changement.'); return; }
     else if (a === 'go') { reglage.close(); demarrer(); return; }
     dessinerReglage();
   });
@@ -520,6 +525,18 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.start(t); o.stop(t + dur + 0.02);
     },
+    // Sur iPhone, le commutateur « silence » coupe les bips : lire un son muet en boucle les remet dans le canal média.
+    silence: function () {
+      try {
+        if (this.audio) { this.audio.play(); return; }
+        var n = 8000, b = new ArrayBuffer(44 + n), v = new DataView(b), w = function (o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+        w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+        for (var i = 0; i < n; i++) v.setUint8(44 + i, 128);
+        var a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); a.loop = true; a.volume = 0.01; a.setAttribute('playsinline', '');
+        this.audio = a; a.play().catch(function () { /* refusé */ });
+      } catch (e) { /* non disponible */ }
+    },
     tic: function () { this.bip(1500, 0.03, 0.08); },
     effort: function () { this.bip(880, 0.12); this.bip(1175, 0.25, 0.3, 0.14); },
     repos: function () { this.bip(523, 0.3, 0.25); },
@@ -537,7 +554,7 @@
   var S = null; // { f, E, i, fin, reste, pause, debut, faits:Set, dernierSec }
   function demarrer() {
     var r = reglages();
-    son.init();
+    son.init(); son.silence(); debloquerVoix();
     var E = construireEtapes(prep.f, choisis(), { prepa: r.prepa, tours: prep.tours, repos: prep.repos });
     S = { f: prep.f, E: E, i: -1, debut: Date.now(), faits: {}, dits: {}, pause: false, t: null };
     dlgSeance.dataset.cat = prep.f.categorie;
@@ -554,12 +571,17 @@
     if (avant && i > S.i && (avant.type === 'effort' || avant.type === 'manuel')) S.faits[avant.x.cle] = true;
     S.i = Math.max(0, Math.min(S.E.length - 1, i));
     var e = etape();
+    if (e.type === 'manuel' && reglages().mains) {   // mains libres : les répétitions sont chronométrées (≈ 3 s l'une)
+      var nb = (String(e.reps).match(/\d+/g) || []).map(Number), n = nb.length ? Math.max.apply(null, nb) : 0;
+      if (/jambe|côté|bras|pied/i.test(e.reps)) n *= 2;
+      e.auto = true; e.dur = n ? Math.min(90, Math.max(20, Math.round(n * 3 + 6))) : e.estime;
+    }
     S.pause = false;
     S.reste = e.dur;
     S.fin = Date.now() + e.dur * 1000;
     S.ecoule0 = Date.now();
     S.dernierSec = Math.ceil(e.dur);
-    S.phase = -1;
+    S.phase = -1; S.dernierVoc = -1;
     dessinerSeance();
     var r = reglages();
     if (e.type === 'fin') { terminer(); return; }
@@ -611,7 +633,7 @@
       if (avant && avant.type === 'transition' && /^Change/.test(avant.label)) parler(e.label.split(' · ').pop());   // 2e côté
       else parler(e.x.titre + ', ' + vocal(e.dur) + '. ' + premiereDescription(e.x, e.dur));
     }
-    else if (e.type === 'manuel') parler(e.x.titre + (e.label ? ', ' + e.label.replace('/', ' sur ') : '') + (e.reps ? ', ' + e.reps.replace('–', ' à ').replace('/', 'par') : '') + '. ' + premiereDescription(e.x, 0));
+    else if (e.type === 'manuel') parler(e.x.titre + (e.label ? ', ' + e.label.replace('/', ' sur ') : '') + (e.reps ? ', ' + e.reps.replace('–', ' à ').replace('/', 'par') : '') + '. ' + premiereDescription(e.x, 0) + (e.auto ? ' Je te laisse ' + vocal(e.dur) + '.' : ''));
     else if (e.type === 'repos') parler((e.label === 'Récup' ? 'Récup' : e.label) + '. Ensuite : ' + e.x.titre);
     else if (e.type === 'transition') parler(e.label);
     return d;
@@ -626,15 +648,20 @@
     if (!S || S.pause) return;
     var e = etape(), r = reglages();
     if (!e || e.type === 'fin') return;
-    if (e.type === 'manuel') { majTemps(); return; }
+    if (e.type === 'manuel' && !e.auto) { majTemps(); return; }
     S.reste = Math.max(0, (S.fin - Date.now()) / 1000);
     var sec = Math.ceil(S.reste);
     if (sec !== S.dernierSec) {
       S.dernierSec = sec;
-      if (r.bips && sec > 0 && sec <= 3 && e.dur >= 5) son.bip(660, 0.09);
+      if (r.bips && sec > 0 && sec <= 3 && e.dur >= 5) son.bip(660, 0.13, 0.45);
       else if (r.tic && e.type === 'effort' && sec > 0 && !e.souffle) son.tic();
     }
     if (e.souffle) majSouffle(e);
+    // Repères parlés pour ne pas avoir à regarder l'écran : mi-parcours et « dix secondes ».
+    if (sec !== S.dernierVoc && r.voix && (e.type === 'effort' || e.auto) && !e.souffle) {
+      if (sec === 10 && e.dur >= 30) { S.dernierVoc = sec; parler('Dix secondes', true); }
+      else if (sec === Math.round(e.dur / 2) && e.dur >= 40 && !repliques()) { S.dernierVoc = sec; parler('À mi-parcours', true); }
+    }
     var R = repliques();
     if (R && e.type === 'effort' && !e.mid && e.dur >= 30 && S.reste <= e.dur / 2) { e.mid = true; parler(alea(R.milieu), true); }
     majTemps();
@@ -673,7 +700,7 @@
     var restant = dureeEstimee(S.E.slice(S.i + 1)) + (e.dur ? S.reste : 0);
     var nbEff = S.E.filter(function (x) { return x.type === 'effort' || x.type === 'manuel'; }).length;
     var faitEff = S.E.slice(0, S.i).filter(function (x) { return x.type === 'effort' || x.type === 'manuel'; }).length;
-    var PH = { prepa: 'Prépare-toi', effort: e.souffle ? 'Respire' : f.seance.mode === 'routine' ? 'En place' : 'Effort', manuel: 'À ton rythme', repos: e.label === 'Récup' ? 'Récup' : 'Repos', transition: 'Transition' };
+    var PH = { prepa: 'Prépare-toi', effort: e.souffle ? 'Respire' : f.seance.mode === 'routine' ? 'En place' : 'Effort', manuel: e.auto ? 'Répétitions' : 'À ton rythme', repos: e.label === 'Récup' ? 'Récup' : 'Repos', transition: 'Transition' };
     var phase = e.type === 'repos' && e.label !== 'Récup' && e.label !== 'Repos' ? e.label : PH[e.type];
     var x = e.x;
     var h = '<div class="sc" data-type="' + e.type + '"' + (S.pause ? ' data-pause="1"' : '') + '>' +
@@ -709,7 +736,7 @@
   function majTemps() {
     var el = $('sc-temps'), e = etape();
     if (!el || !e) return;
-    if (e.type === 'manuel') { el.innerHTML = '<span class="sc-chrono-up">' + chrono((Date.now() - S.ecoule0) / 1000) + '</span>'; return; }
+    if (e.type === 'manuel' && !e.auto) { el.innerHTML = '<span class="sc-chrono-up">' + chrono((Date.now() - S.ecoule0) / 1000) + '</span>'; return; }
     var p = e.dur ? Math.max(0, Math.min(1, S.reste / e.dur)) : 0, R = 54, C = 2 * Math.PI * R;
     el.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="anneau-fond" cx="60" cy="60" r="' + R + '"/>' +
       '<circle class="anneau" cx="60" cy="60" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - p)).toFixed(1) + '"/></svg>' +
@@ -753,7 +780,7 @@
     if (a === 'pause') basculerPause();
     else if (a === 'suiv') aller(S.i + 1);
     else if (a === 'prec') aller(S.i - 1);
-    else if (a === 'son') { var r = reglages(), on = !(r.bips || r.voix); r.bips = on; if (!on) { r.voix = false; r.tic = false; } enregistrerReglages(r); if (on) son.bip(880, 0.08); dessinerSeance(); }
+    else if (a === 'son') { var r = reglages(), on = !(r.bips || r.voix); r.bips = on; r.voix = on; if (!on) { r.tic = false; } enregistrerReglages(r); if (on) son.bip(880, 0.08); dessinerSeance(); }
     else if (a === 'quitter') demanderQuitter();
     else if (a === 'rester') { $('sc-confirm').hidden = true; basculerPause(); }
     else if (a === 'arreter' || a === 'fermer') quitter();
@@ -788,16 +815,21 @@
     var autre = l.filter(function (v) { return genreVoix(v) === '?'; })[0] || l[0];
     return { v: autre, pitch: g === 'm' ? 0.78 : 1.08 };   // pas de voix de ce genre : on ajuste la hauteur
   }
+  function debloquerVoix() {   // iPhone : la première parole doit partir d'un geste de l'utilisateur
+    try { if (window.speechSynthesis) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) { /* voix indisponible */ }
+  }
   function parler(texte, doux) {
     if (!reglages().voix || !window.speechSynthesis) return;
     try {
       if (doux && speechSynthesis.speaking) return;
-      speechSynthesis.cancel();
+      var occupe = speechSynthesis.speaking || speechSynthesis.pending;
+      if (occupe) speechSynthesis.cancel();
       var c = choisirVoix(), r = reglages();
       var u = new SpeechSynthesisUtterance(texte);
       u.lang = 'fr-FR'; u.rate = r.vitesse; u.pitch = c.pitch; u.volume = 1;
       if (c.v) { u.voice = c.v; u.lang = c.v.lang; }
-      speechSynthesis.speak(u);
+      if (speechSynthesis.paused) speechSynthesis.resume();
+      if (occupe) setTimeout(function () { speechSynthesis.speak(u); }, 60); else speechSynthesis.speak(u);
     } catch (e) { /* voix indisponible */ }
   }
   var dlgVoix = $('voix');
