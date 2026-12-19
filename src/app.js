@@ -4,6 +4,7 @@
           6. Séance : lecture des doses, construction des étapes, réglage, lecteur, sons  7. Navigation */
 (function () {
   'use strict';
+  var VERSION_APP = '20261219-2230-35aa6f09';   // remplacé à chaque publication par outils/publier-iphone.sh
 
   var D = window.FICHES;
   var $ = function (id) { return document.getElementById(id); };
@@ -1276,9 +1277,30 @@
   var majPrete = false;
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) {
     var dejaControle = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').catch(function () { /* pas grave : l'app marche en ligne */ });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { /* pas grave : l'app marche en ligne */ });
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (dejaControle) majPrete = true; });
   }
+  // Mise à jour sans effort : au retour dans l'app (et 4 s après l'ouverture), on compare avec la version en ligne.
+  // Identique : rien. Nouvelle et rien en cours : rechargement. Séance, saisie ou fenêtre ouverte : bandeau, au choix de la personne.
+  function verifierVersion() {
+    if (VERSION_APP === 'dev' || pont || !navigator.onLine || !/^https?:$/.test(location.protocol)) return;
+    fetch('sw.js?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
+      var m = t.match(/^var VERSION = '([^']+)'/m);
+      if (!m || m[1] === VERSION_APP) return;
+      var occupe = dlgSeance.open || document.querySelector('dialog[open]') ||
+        Array.prototype.some.call(document.querySelectorAll('input[type=text],input:not([type]),textarea'), function (i) { return i.value; });
+      if (!occupe) { location.reload(); return; }
+      if (!document.getElementById('maj')) {
+        var b = document.createElement('button'); b.id = 'maj'; b.type = 'button';
+        b.textContent = 'Nouvelle version : toucher pour mettre à jour';
+        b.onclick = function () { location.reload(); };
+        document.body.appendChild(b);
+      }
+    }).catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') verifierVersion(); });
+  window.addEventListener('pageshow', verifierVersion);
+  setTimeout(verifierVersion, 4000);
   window.addEventListener('hashchange', function () {
     if (majPrete && !dlgSeance.open) { majPrete = false; location.reload(); }
   });
