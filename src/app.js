@@ -4,7 +4,7 @@
           6. Séance : lecture des doses, construction des étapes, réglage, lecteur, sons  7. Navigation */
 (function () {
   'use strict';
-  var VERSION_APP = '20261219-2230-35aa6f09';   // remplacé à chaque publication par outils/publier-iphone.sh
+  var VERSION_APP = '20261221-1558-dd438b2d';   // remplacé à chaque publication par outils/publier-iphone.sh
 
   var D = window.FICHES;
   var $ = function (id) { return document.getElementById(id); };
@@ -32,7 +32,22 @@
     s.reglages = s.reglages || {};
     return s;
   }
-  function ecrireStore(s) {
+  // Chaque jour du suivi et du planning garde l'heure de sa dernière modification (s.mt) : c'est ce qui permet
+  // à la synchronisation entre appareils de garder la version la plus récente de chaque jour.
+  var sy = { enCours: false, tim: 0, relance: 0, msg: '' };
+  function empreintes(s) {
+    var o = {}, p = (s.plan && s.plan.seances) || {};
+    Object.keys(s.jours || {}).forEach(function (d) { o['j:' + d] = JSON.stringify(s.jours[d]); });
+    Object.keys(p).forEach(function (d) { o['p:' + d] = JSON.stringify(p[d]); });
+    return o;
+  }
+  function ecrireStore(s, brut) {
+    if (!brut) {
+      var av = empreintes(lireStore()), ap = empreintes(s), maintenant = Date.now();
+      s.mt = s.mt || {};
+      Object.keys(av).concat(Object.keys(ap)).forEach(function (k) { if (av[k] !== ap[k]) s.mt[k] = maintenant; });
+      if (s.sync && s.sync.id) planifierSync();
+    }
     if (pont && pont.sauvegarde) { window.__SUIVI__ = s; pont.sauvegarde.postMessage(JSON.stringify(s)); return; }
     try { localStorage.setItem(CLE, JSON.stringify(s)); } catch (e) { /* stockage indisponible */ }
   }
@@ -85,6 +100,7 @@
     droite: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg>',
     maison: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11L12 4L20 11V20H14V14H10V20H4Z"/></svg>',
     loupe: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16L21 21"/></svg>',
+    sync: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11A8 8 0 0 1 18 6L20 8M20 4V8H16M20 13A8 8 0 0 1 6 18L4 16M4 20V16H8"/></svg>',
     telecharger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V15M7.5 10.5L12 15L16.5 10.5M5 19H19"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L19 12L8 19Z" fill="currentColor" stroke="none"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5V19M16 5V19"/></svg>',
@@ -1090,6 +1106,7 @@
       D.categories.map(function (c) { return '<a href="#/' + c.id + '" data-m="aller" data-cat="' + c.id + '">' + ICO[c.id] + c.nom + '</a>'; }).join('') + '<div class="menu-sep"></div>' +
       boutonMateriel() + '<div class="menu-sep"></div>' +
       '<button type="button" data-m="voix">' + ICO.son + 'Son et voix</button>' +
+      '<button type="button" data-m="synchro">' + ICO.sync + 'Synchroniser mes appareils</button>' +
       (courant ? '<button type="button" data-m="pdf">' + ICO.pdf + 'Exporter en PDF</button>' : '') +
       (!btnInstaller.hidden ? '<button type="button" data-m="installer">' + ICO.telecharger + 'Installer l\'app</button>' : '') + '</div>';
     dlgMenu.innerHTML = h; dlgMenu.showModal();
@@ -1100,6 +1117,7 @@
     var a = b.dataset.m; dlgMenu.close();
     if (a === 'recherche') ouvrirRecherche();
     else if (a === 'voix') ouvrirVoix();
+    else if (a === 'synchro') ouvrirSync();
     else if (a === 'pdf') imprimer();
     else if (a === 'installer') btnInstaller.click();
   });
@@ -1179,6 +1197,8 @@
 
   // ---------- 7. Navigation ----------
   function route() {
+    var ms = /^#\/sync\/([0-9a-f]{32})/i.exec(location.hash || '');
+    if (ms) { history.replaceState(null, '', location.pathname + location.search + '#/'); setTimeout(function () { ouvrirSync(ms[1].toLowerCase()); }, 300); }
     if (feuille.open) feuille.close();
     if (reglage.open) reglage.close();
     var h = (location.hash || '#/').slice(2).split('/');
@@ -1272,6 +1292,133 @@
   };
 
   // ---------- 8. Version iPhone (app web installée sur l'écran d'accueil) ----------
+  // ---------- 6i. Synchronisation entre appareils (téléphone, Mac, PC) ----------
+  // Le planning et les séances faites sont envoyés à un petit serveur gratuit (Supabase, le même que la liste de courses),
+  // sous un identifiant secret de 32 caractères : qui a le lien a le planning. Pas de compte. Pour chaque jour, la version
+  // la plus récente gagne. Les réglages (voix, bips) restent propres à chaque appareil.
+  var SB = { url: 'https://rplnndfzbauoegbjmmtd.supabase.co', key: 'sb_publishable_3hw-WBpIFsV0Iy7tUj2Lqg_lYYwOPpE' };
+  var LIEN_SYNC = 'https://feelgood-alex.github.io/feel-good/#/sync/';
+  var dlgSync = $('synchro'), syncProposee = '', syncArret = false;
+  function sbApi(fn, corps) {
+    return fetch(SB.url + '/rest/v1/rpc/' + fn, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SB.key, Authorization: 'Bearer ' + SB.key }, body: JSON.stringify(corps)
+    }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function syncId() { var y = lireStore().sync; return y && y.id ? y.id : ''; }
+  function valeurSync(s, k) {
+    var d = k.slice(2);
+    var v = k.charAt(0) === 'j' ? s.jours[d] : (s.plan && s.plan.seances ? s.plan.seances[d] : undefined);
+    return v === undefined ? null : v;
+  }
+  function planifierSync() { clearTimeout(sy.tim); sy.tim = setTimeout(cycleSync, 2500); }
+  function appliquerSync(rem) {
+    var s = lirePlan(), emp = empreintes(s), changement = false;
+    s.mt = s.mt || {};
+    Object.keys(rem || {}).forEach(function (k) {
+      var it = rem[k];
+      if (!/^[jp]:\d{4}-\d{2}-\d{2}$/.test(k) || !it || typeof it.t !== 'number') return;
+      if (it.v !== null && !Array.isArray(it.v)) return;
+      var local = s.mt[k] || (emp[k] !== undefined ? 1 : 0);
+      if (it.t <= local) return;
+      var d = k.slice(2), cible = k.charAt(0) === 'j' ? s.jours : s.plan.seances;
+      if (it.v === null) delete cible[d]; else cible[d] = it.v;
+      s.mt[k] = it.t; changement = true;
+    });
+    if (changement) ecrireStore(s, true);
+    return changement;
+  }
+  function cycleSync(force) {
+    var id = syncId();
+    if (!id || sy.enCours || !navigator.onLine) { if (force) { sy.msg = 'Pas de connexion : ça repartira dès que le réseau revient.'; dessinerSync(); } return Promise.resolve(); }
+    sy.enCours = true;
+    var s = lirePlan(), emp = empreintes(s), pousse = s.sync.pousse || 0, items = {}, maxT = pousse, n = 0;
+    Object.keys(emp).concat(Object.keys(s.mt || {})).forEach(function (k) {
+      if (items[k]) return;
+      var t = (s.mt || {})[k] || 1;
+      if (t > pousse) { items[k] = { t: t, v: valeurSync(s, k) }; n++; if (t > maxT) maxT = t; }
+    });
+    var appel = n ? sbApi('fusionner', { p_id: id, p_items: items }) : sbApi('lire', { p_id: id });
+    return appel.then(function (rem) {
+      var change = appliquerSync(rem), s2 = lireStore();
+      if (s2.sync) { s2.sync.pousse = Math.max(s2.sync.pousse || 0, maxT); s2.sync.dernier = Date.now(); ecrireStore(s2, true); }
+      sy.msg = '';
+      if (change && !dlgSeance.open && !document.querySelector('dialog[open]')) route();
+    }).catch(function () { sy.msg = 'Serveur injoignable pour le moment : on réessaie tout seul.'; })
+      .then(function () { sy.enCours = false; if (dlgSync.open) dessinerSync(); });
+  }
+  function depuis(t) {
+    if (!t) return 'jamais';
+    var m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'à l\'instant' : m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.round(m / 60) + ' h' : 'il y a ' + Math.round(m / 1440) + ' j';
+  }
+  function nouvelId() {
+    var a = new Uint8Array(16); (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function activerSync(id) {
+    var s = lireStore(); s.sync = { id: id, pousse: 0, dernier: 0 }; ecrireStore(s, true);
+    syncProposee = ''; sy.msg = ''; dessinerSync(); cycleSync(true);
+  }
+  function ouvrirSync(idPropose) {
+    syncProposee = idPropose || ''; syncArret = false; dessinerSync();
+    if (!dlgSync.open) { if (dlgMenu.open) dlgMenu.close(); dlgSync.showModal(); }
+  }
+  function dessinerSync() {
+    var id = syncId(), y = lireStore().sync || {};
+    var h = '<div class="f-corps rg"><div class="f-haut"><span class="f-ou">Synchronisation</span><button type="button" class="f-fermer" data-y="fermer" aria-label="Fermer">' + ICO.x + '</button></div>';
+    if (syncProposee && syncProposee !== id) {
+      h += '<h2 class="f-titre">Rejoindre ton planning ?</h2><p class="note">Ce lien vient d\'un autre de tes appareils. Les séances prévues et faites des deux appareils seront réunies.</p>' +
+        '<button type="button" class="btn plein" data-y="rejoindre" data-id="' + syncProposee + '">Oui, synchroniser cet appareil</button>' +
+        '<button type="button" class="btn" data-y="non">Non merci</button></div>';
+    } else if (id) {
+      var lien = LIEN_SYNC + id;
+      h += '<h2 class="f-titre">Tes appareils sont reliés</h2>' +
+        '<p class="note"><b>' + (sy.enCours ? 'Synchronisation…' : 'Dernière synchro : ' + depuis(y.dernier)) + '</b>' + (sy.msg ? '<br>' + esc(sy.msg) : '') + '</p>' +
+        '<button type="button" class="btn plein" data-y="maintenant">Synchroniser maintenant</button>' +
+        '<div class="rg-bloc"><div class="rg-lab">Ajouter un appareil</div>' +
+        '<p class="note">Sur l\'autre appareil : ouvre ce lien (téléphone, PC), ou dans l\'app Mac : Menu, « Synchroniser mes appareils », puis colle-le.</p>' +
+        '<div class="lien-copie"><code>' + esc(lien) + '</code><button type="button" data-y="copier" data-lien="' + esc(lien) + '">Copier le lien</button></div>' +
+        '<p class="note">Ce lien est ton secret : ne le donne qu\'à toi-même.</p></div>' +
+        '<p class="note">Synchronisés : le planning et les exercices faits. Les réglages de voix restent propres à chaque appareil.</p>' +
+        '<button type="button" class="btn" data-y="arret">' + (syncArret ? 'Confirmer : arrêter ici' : 'Arrêter sur cet appareil') + '</button></div>';
+    } else {
+      h += '<h2 class="f-titre">Le même planning partout</h2>' +
+        '<p class="note">Passe du téléphone au Mac ou au PC : tes séances prévues et faites se retrouvent. Gratuit, sans compte.</p>' +
+        '<button type="button" class="btn plein" data-y="activer">Activer sur cet appareil</button>' +
+        '<div class="rg-bloc"><div class="rg-lab">J\'ai déjà un lien</div>' +
+        '<div class="lien-copie"><input type="text" id="sync-lien" class="champ-sync" placeholder="Colle le lien ici" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+        '<button type="button" data-y="coller">Rejoindre</button></div>' + (sy.msg ? '<p class="note">' + esc(sy.msg) + '</p>' : '') + '</div></div>';
+    }
+    dlgSync.innerHTML = h;
+  }
+  dlgSync.addEventListener('click', function (e) {
+    if (e.target === dlgSync) { dlgSync.close(); return; }
+    var b = e.target.closest('[data-y]'); if (!b) return;
+    var a = b.dataset.y;
+    if (a === 'fermer' || a === 'non') { syncProposee = ''; dlgSync.close(); }
+    else if (a === 'activer') activerSync(nouvelId());
+    else if (a === 'rejoindre') activerSync(b.dataset.id);
+    else if (a === 'coller') {
+      var m = /[0-9a-f]{32}/i.exec(($('sync-lien').value || '').trim());
+      if (m) activerSync(m[0].toLowerCase()); else { sy.msg = 'Je ne trouve pas de lien de synchronisation dans ce texte.'; dessinerSync(); }
+    }
+    else if (a === 'maintenant') { sy.msg = ''; cycleSync(true).then(dessinerSync); dessinerSync(); }
+    else if (a === 'copier') {
+      var ok = function () { b.textContent = 'Lien copié ✓'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(b.dataset.lien).then(ok, function () { copierRepli(b.dataset.lien); ok(); });
+      else { copierRepli(b.dataset.lien); ok(); }
+    }
+    else if (a === 'arret') {
+      if (!syncArret) { syncArret = true; dessinerSync(); return; }
+      var s = lireStore(); delete s.sync; ecrireStore(s, true); syncArret = false; dessinerSync();
+    }
+  });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') cycleSync(); });
+  window.addEventListener('pageshow', function () { cycleSync(); });
+  window.addEventListener('online', function () { cycleSync(); });
+  setInterval(function () { if (!document.hidden) cycleSync(); }, 30000);
+  setTimeout(cycleSync, 1500);
+
   // Hors ligne et mises à jour : sw.js. Une nouvelle version s'affiche au changement d'écran suivant,
   // jamais au milieu d'une séance.
   var majPrete = false;

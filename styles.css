@@ -554,3 +554,6 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
 
 #maj{position:fixed;left:12px;right:12px;bottom:calc(var(--bas) + 12px + env(safe-area-inset-bottom));z-index:50;height:48px;border:0;border-radius:12px;background:var(--nuit);color:var(--acc);font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer}
 @media print{#maj{display:none}}
+
+.champ-sync{flex:1 1 180px;min-width:0;height:40px;border:2px solid var(--trait-gris);border-radius:10px;padding:0 10px;font:inherit;font-size:14px;background:#fff;color:var(--nuit)}
+#synchro .btn{width:100%}
