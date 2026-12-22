@@ -4,7 +4,7 @@
           6. Séance : lecture des doses, construction des étapes, réglage, lecteur, sons  7. Navigation */
 (function () {
   'use strict';
-  var VERSION_APP = '20261221-1558-dd438b2d';   // remplacé à chaque publication par outils/publier-iphone.sh
+  var VERSION_APP = '20261222-1911-44b1e44a';   // remplacé à chaque publication par outils/publier-iphone.sh
 
   var D = window.FICHES;
   var $ = function (id) { return document.getElementById(id); };
@@ -100,6 +100,7 @@
     droite: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L16 12L9 19"/></svg>',
     maison: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11L12 4L20 11V20H14V14H10V20H4Z"/></svg>',
     loupe: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16L21 21"/></svg>',
+    aide: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5A2.5 2.5 0 1 1 12 12V14M12 17H12.01"/></svg>',
     sync: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11A8 8 0 0 1 18 6L20 8M20 4V8H16M20 13A8 8 0 0 1 6 18L4 16M4 20V16H8"/></svg>',
     telecharger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V15M7.5 10.5L12 15L16.5 10.5M5 19H19"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L19 12L8 19Z" fill="currentColor" stroke="none"/></svg>',
@@ -1106,6 +1107,7 @@
       D.categories.map(function (c) { return '<a href="#/' + c.id + '" data-m="aller" data-cat="' + c.id + '">' + ICO[c.id] + c.nom + '</a>'; }).join('') + '<div class="menu-sep"></div>' +
       boutonMateriel() + '<div class="menu-sep"></div>' +
       '<button type="button" data-m="voix">' + ICO.son + 'Son et voix</button>' +
+      '<button type="button" data-m="tuto">' + ICO.aide + 'Comment ça marche</button>' +
       '<button type="button" data-m="synchro">' + ICO.sync + 'Synchroniser mes appareils</button>' +
       (courant ? '<button type="button" data-m="pdf">' + ICO.pdf + 'Exporter en PDF</button>' : '') +
       (!btnInstaller.hidden ? '<button type="button" data-m="installer">' + ICO.telecharger + 'Installer l\'app</button>' : '') + '</div>';
@@ -1118,6 +1120,7 @@
     if (a === 'recherche') ouvrirRecherche();
     else if (a === 'voix') ouvrirVoix();
     else if (a === 'synchro') ouvrirSync();
+    else if (a === 'tuto') ouvrirTuto();
     else if (a === 'pdf') imprimer();
     else if (a === 'installer') btnInstaller.click();
   });
@@ -1419,6 +1422,86 @@
   setInterval(function () { if (!document.hidden) cycleSync(); }, 30000);
   setTimeout(cycleSync, 1500);
 
+  // ---------- 6j. Tutoriel : quelques écrans qu'on fait glisser ----------
+  // Ouvert tout seul à la première visite (clé « feel-good-tuto-vu »), à revoir depuis le menu : « Comment ça marche ».
+  // À tenir à jour à chaque nouveauté visible de l'app.
+  var dlgTuto = $('tuto'), tutoCible = 0, tutoLibre = true;
+  var TICO = {
+    fiches: '<path d="M6 3H15L19 7V21H6ZM14 3V8H19M9 12H16M9 16H16"/>',
+    seance: '<path d="M3 9V15M6 6V18M18 6V18M21 9V15M6 12H18"/>',
+    plan: '<path d="M4 7H20V20H4ZM4 11H20M8 4V8M16 4V8M8 15H10M14 15H16"/>',
+    pdf: '<path d="M6 3H15L19 7V21H6ZM14 3V8H19M9 14H15M9 17H13"/>',
+    sync: '<path d="M4 11A8 8 0 0 1 18 6L20 8M20 4V8H16M20 13A8 8 0 0 1 6 18L4 16M4 20V16H8"/>',
+    tel: '<path d="M8 3H16V21H8ZM11 18H13"/>'
+  };
+  function tutoSlide(couleur, icone, titre, points, extra) {
+    return '<section class="tuto-page" style="--c:' + couleur + '"><div class="tuto-ico"><svg viewBox="0 0 24 24" aria-hidden="true">' + icone + '</svg></div>' +
+      '<h2 class="f-titre">' + titre + '</h2><ul>' + points.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' + (extra || '') + '</section>';
+  }
+  function tutoPages() {
+    var inst = !btnInstaller.hidden ? '<button type="button" class="btn" data-t="installer">Mettre l\'icône sur l\'écran d\'accueil</button>' : '';
+    return [
+      tutoSlide('#FFC400', TICO.fiches, 'Des fiches claires', [
+        'Quatre familles : <b>Sport</b>, <b>Soins</b> (douleurs, tendinites), <b>Étirements</b> et <b>Relax</b>.',
+        'Chaque fiche tient sur une feuille <b>recto verso</b> : les exercices, puis les séances types et la récupération. Touche un exercice pour le voir en grand.',
+        'Une idée en tête ? <b>Rechercher</b> (menu ou colonne de gauche) trouve un exercice ou une fiche.',
+        'Quelques écrans pour tout comprendre. Fais glisser, ou touche <b>Suivant</b>.']),
+      tutoSlide('#FF3D8B', TICO.seance, 'La séance guidée', [
+        'Sur une fiche, touche <b>Séance guidée</b> : choisis ton niveau ou une séance type (les cases de niveau de la fiche, comme <b>Facile</b> ou <b>Costaud</b>, la lancent aussi).',
+        'La voix annonce chaque exercice, les <b>bips</b> rythment l\'effort et la récupération : tu n\'as plus à regarder l\'écran.',
+        'Voix, volume, bips et vitesse se règlent dans <b>Menu, Son et voix</b>. Si tu n\'entends rien, vérifie le son de l\'appareil.']),
+      tutoSlide('#A58BFF', TICO.plan, 'Ton planning', [
+        'Onglet <b>Planning</b> : le calendrier du mois. Touche un jour pour y ajouter une séance.',
+        '<b>« Créer mon planning »</b> compose ton programme selon ton objectif et ton rythme ; tu peux ensuite le modifier jour par jour.',
+        'Une séance guidée terminée se <b>coche toute seule</b> dans le planning.']),
+      tutoSlide('#2EE07A', TICO.pdf, 'Matériel et PDF', [
+        'Pas de matériel à la maison ? Désactive <b>« J\'ai du matériel »</b> dans le menu : il ne reste que les fiches sans matériel.',
+        '<b>Exporter en PDF</b> (sur une fiche, dans le menu) imprime la fiche en deux pages A4, recto et verso.']),
+      tutoSlide('#1F4BFF', TICO.sync, 'Un seul planning, plusieurs appareils', [
+        'Passe du téléphone au Mac ou au PC : <b>Menu, Synchroniser mes appareils</b>, puis <b>Activer</b>.',
+        'Ouvre le <b>lien</b> obtenu sur l\'autre appareil (ou colle-le dans l\'app Mac) : le planning et les séances faites se retrouvent partout, quelques secondes après chaque changement.',
+        'Ce lien est ton secret, ne le donne qu\'à toi-même. Les réglages de voix restent propres à chaque appareil.']),
+      tutoSlide('#FFC400', TICO.tel, 'Toujours sur toi', [
+        'Mets l\'icône sur ton écran d\'accueil : un toucher et l\'app s\'ouvre en plein écran, même sans réseau.',
+        'Sur Mac et PC, le bouton <b>Installer</b> de la barre explique comment faire.',
+        'Pour revoir ce tutoriel : <b>Menu, Comment ça marche</b>.'], inst)
+    ];
+  }
+  function tutoVu() { try { return !!localStorage.getItem('feel-good-tuto-vu'); } catch (e) { return true; } }
+  function ouvrirTuto() {
+    try { localStorage.setItem('feel-good-tuto-vu', '1'); } catch (e) { /* sans effet */ }
+    var p = tutoPages();
+    dlgTuto.innerHTML = '<div class="f-corps tuto"><div class="f-haut"><span class="f-ou">Comment ça marche</span>' +
+      '<button type="button" class="f-fermer" data-t="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
+      '<div class="tuto-piste" id="tuto-piste">' + p.join('') + '</div>' +
+      '<div class="tuto-points" id="tuto-points">' + p.map(function (x, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' +
+      '<div class="tuto-pied"><button type="button" class="btn" data-t="passer">Passer</button><button type="button" class="btn plein" data-t="suivant">Suivant</button></div></div>';
+    if (!dlgTuto.open) { if (dlgMenu.open) dlgMenu.close(); dlgTuto.showModal(); }
+    var pi = dlgTuto.querySelector('#tuto-piste'); tutoCible = 0; tutoLibre = true;
+    pi.addEventListener('scroll', function () { majTuto(); });
+    ['touchstart', 'wheel', 'pointerdown'].forEach(function (ev) { pi.addEventListener(ev, function () { tutoLibre = true; }, { passive: true }); });
+    majTuto();
+  }
+  function majTuto(force) {
+    var pi = dlgTuto.querySelector('#tuto-piste'); if (!pi) return;
+    var k = typeof force === 'number' ? force : Math.round(pi.scrollLeft / pi.clientWidth), fin = k >= pi.children.length - 1;
+    dlgTuto.querySelectorAll('#tuto-points i').forEach(function (e, i) { e.className = i === k ? 'on' : ''; });
+    dlgTuto.querySelector('[data-t=suivant]').textContent = fin ? 'C\'est parti' : 'Suivant';
+    dlgTuto.querySelector('[data-t=passer]').hidden = fin;
+    if (tutoLibre) tutoCible = k;
+  }
+  dlgTuto.addEventListener('click', function (e) {
+    if (e.target === dlgTuto) { dlgTuto.close(); return; }
+    var b = e.target.closest('[data-t]'); if (!b) return;
+    var pi = dlgTuto.querySelector('#tuto-piste'), a = b.dataset.t;
+    if (a === 'fermer' || a === 'passer') dlgTuto.close();
+    else if (a === 'installer') { dlgTuto.close(); btnInstaller.click(); }
+    else if (a === 'suivant') {
+      if (tutoCible >= pi.children.length - 1) { dlgTuto.close(); return; }
+      tutoLibre = false; tutoCible += 1; pi.scrollTo({ left: tutoCible * pi.clientWidth }); majTuto(tutoCible);
+    }
+  });
+
   // Hors ligne et mises à jour : sw.js. Une nouvelle version s'affiche au changement d'écran suivant,
   // jamais au milieu d'une séance.
   var majPrete = false;
@@ -1533,7 +1616,9 @@
   });
   majBoutonInstaller();
   // iPhone : Apple n'autorise aucun ajout automatique, le guide s'ouvre donc tout seul la première fois
-  if (estIOS && installable() && !localStorage.getItem('feel-good-guide-vu')) setTimeout(guideInstallation, 1200);
+  // Première visite : le tutoriel d'abord (sa dernière page propose l'installation) ; sinon iPhone : le guide d'installation, une fois.
+  if (!tutoVu()) setTimeout(function () { if (!dlgSync.open && !dlgInstall.open) ouvrirTuto(); }, 900);
+  else if (estIOS && installable() && !localStorage.getItem('feel-good-guide-vu')) setTimeout(guideInstallation, 1200);
 
   window.addEventListener('hashchange', route);
   route();

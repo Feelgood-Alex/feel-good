@@ -557,3 +557,20 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
 
 .champ-sync{flex:1 1 180px;min-width:0;height:40px;border:2px solid var(--trait-gris);border-radius:10px;padding:0 10px;font:inherit;font-size:14px;background:#fff;color:var(--nuit)}
 #synchro .btn{width:100%}
+
+/* Tutoriel */
+.tuto{gap:10px}
+.tuto-piste{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -20px}
+.tuto-piste::-webkit-scrollbar{display:none}
+.tuto-page{flex:none;width:100%;box-sizing:border-box;padding:4px 20px;scroll-snap-align:center;display:flex;flex-direction:column;gap:10px}
+.tuto-ico{width:56px;height:56px;border-radius:14px;background:var(--nuit);display:flex;align-items:center;justify-content:center;box-shadow:inset 6px 0 var(--c)}
+.tuto-ico svg{width:30px;height:30px;fill:none;stroke:var(--c);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tuto-page ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+.tuto-page li{padding:10px 12px;border-radius:12px;background:var(--pale);font-size:15px;line-height:1.45;color:var(--texte)}
+.tuto-page .btn{margin-top:4px}
+.tuto-points{display:flex;justify-content:center;gap:7px}
+.tuto-points i{width:8px;height:8px;border-radius:4px;background:var(--trait-gris);transition:width .2s,background .2s}
+.tuto-points i.on{width:24px;background:var(--nuit)}
+.tuto-pied{display:flex;gap:10px}
+.tuto-pied .btn{flex:1}
+.tuto-pied .btn[hidden]{display:none}
