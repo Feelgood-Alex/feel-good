@@ -4,7 +4,7 @@
           6. Séance : lecture des doses, construction des étapes, réglage, lecteur, sons  7. Navigation */
 (function () {
   'use strict';
-  var VERSION_APP = '20261223-0943-9cd1a914';   // remplacé à chaque publication par outils/publier-iphone.sh
+  var VERSION_APP = '20261223-0947-03884f3c';   // remplacé à chaque publication par outils/publier-iphone.sh
 
   var D = window.FICHES;
   var $ = function (id) { return document.getElementById(id); };
@@ -167,7 +167,7 @@
       '<div class="pic">' + f.vignette + '</div>' +
       '<div class="ligne-txt"><div class="ligne-nom">' + esc(f.nom) + '</div>' +
       (f.titre.toLowerCase() !== f.nom.toLowerCase() ? '<div class="ligne-titre">' + esc(f.titre) + '</div>' : '') +
-      '<div class="ligne-sous">' + (grande ? '' : pastilleMat(f)) + pluriel(f.exos, 'exercice') +
+      '<div class="ligne-sous">' + (grande ? '' : pastilleMat(f)) + esc(NOMS_CAT[f.categorie]) +
       (f.seance.mode === 'circuit' ? ' · <span class="puce">' + ICO.chrono + etiquetteSeance(f) + '</span>' : '') +
       (faits ? ' · <span class="ok">✓ ' + faits + ' aujourd\'hui</span>' : '') + '</div></div>' +
       '<span class="chevron" aria-hidden="true"></span></a>';
@@ -489,7 +489,7 @@
       '<p class="rg-note">iPhone : si tu n\'entends rien, monte le volume et vérifie que le commutateur latéral n\'est pas en mode silence.</p></div>';
     var E = construireEtapes(f, choisis(), { prepa: r.prepa, tours: prep.tours, repos: prep.repos });
     var n = choisis().length;
-    h += '<div class="rg-pied"><div class="rg-total">' + (n ? '≈ ' + duree(dureeEstimee(E)) + '<small>' + pluriel(n, 'exercice') + '</small>' : '<small>Choisis au moins un exercice</small>') + '</div>' +
+    h += '<div class="rg-pied"><div class="rg-total">' + (n ? '≈ ' + duree(dureeEstimee(E)) + '' : '<small>Choisis au moins un exercice</small>') + '</div>' +
       '<button type="button" class="btn plein go-seance" data-r="go"' + (n ? '' : ' disabled') + '>' + ICO.play + ' C\'est parti</button></div></div>';
     var y = reglage.scrollTop;
     reglage.innerHTML = h;
@@ -957,7 +957,7 @@
     h += '<div class="liste">' + (liste.length ? liste.map(function (it) {
       var f = D.fiches[it.f]; if (!f) return '';
       return '<div class="plan-ligne" data-cat="' + f.categorie + '"><button type="button" class="plan-coche" data-pl="coche" data-id="' + it.id + '" aria-pressed="' + !!it.fait + '" aria-label="Marquer comme faite">' + (it.fait ? '✓' : '') + '</button>' +
-        '<a class="plan-nom" href="#/fiche/' + f.id + '"><b>' + esc(f.nom) + '</b><small>' + esc(NOMS_CAT[f.categorie]) + ' · ' + pluriel(f.exos, 'exercice') + '</small></a>' +
+        '<a class="plan-nom" href="#/fiche/' + f.id + '"><b>' + esc(f.nom) + '</b><small>' + esc(NOMS_CAT[f.categorie]) + '</small></a>' +
         '<button type="button" class="plan-x" data-pl="retirer" data-id="' + it.id + '" aria-label="Retirer">' + ICO.x + '</button></div>';
     }).join('') : '<p class="plan-vide">Rien de prévu ce jour-là.</p>') + '</div>';
     h += '<div class="plan-ajout"><label for="plan-sel">Ajouter une séance</label><select id="plan-sel"><option value="">Choisir une fiche…</option>' +
@@ -1254,7 +1254,7 @@
     var res = indexRech.filter(function (x) { return visible(x.f.id) && (!q || x.txt.indexOf(q) >= 0); });
     $('rech-res').innerHTML = res.length ? res.map(function (x) {
       var hit = q ? x.exos.filter(function (t) { return sansAccent(t).indexOf(q) >= 0; }).slice(0, 3) : [];
-      return '<a class="rech-ligne" data-cat="' + x.f.categorie + '" href="#/fiche/' + x.f.id + '" data-q="aller"><i></i><span><b>' + esc(x.f.nom) + '</b><small>' + esc(NOMS_CAT[x.f.categorie]) + ' · ' + pluriel(x.f.exos, 'exercice') + (hit.length ? ' · ' + esc(hit.join(', ')) : '') + '</small></span></a>';
+      return '<a class="rech-ligne" data-cat="' + x.f.categorie + '" href="#/fiche/' + x.f.id + '" data-q="aller"><i></i><span><b>' + esc(x.f.nom) + '</b><small>' + esc(NOMS_CAT[x.f.categorie]) + (hit.length ? ' · ' + esc(hit.join(', ')) : '') + '</small></span></a>';
     }).join('') : '<p class="plan-vide">Aucun résultat.</p>';
   }
   dlgRech.addEventListener('input', function (e) { if (e.target.id === 'rech-champ') majRecherche(e.target.value); });
@@ -1290,7 +1290,7 @@
   }
   function versoAuto(f) {
     var exos = f.exercices || [], sec = null;
-    var h = '<div class="va-tete"><div class="va-k">' + esc(NOMS_CAT[f.categorie]) + ' · Pense-bête</div><h2>' + (sansAccent(f.titre).indexOf(sansAccent(f.nom)) === 0 ? esc(f.titre) : esc(f.nom) + ' <span>' + esc(f.titre) + '</span>') + '</h2><p>' + pluriel(exos.length, 'exercice') + ' · ' + esc(etiquetteSeance(f)) + '. Coche au fur et à mesure.</p></div><table class="va-tab"><tbody>';
+    var h = '<div class="va-tete"><div class="va-k">' + esc(NOMS_CAT[f.categorie]) + ' · Pense-bête</div><h2>' + (sansAccent(f.titre).indexOf(sansAccent(f.nom)) === 0 ? esc(f.titre) : esc(f.nom) + ' <span>' + esc(f.titre) + '</span>') + '</h2><p>' + esc(etiquetteSeance(f)) + '. Coche au fur et à mesure.</p></div><table class="va-tab"><tbody>';
     exos.forEach(function (x, i) {
       if (x.section !== sec) { sec = x.section; h += '<tr class="va-sec"><td colspan="4">' + esc(sec || 'Exercices') + '</td></tr>'; }
       h += '<tr><td class="va-n">' + esc(x.num || (i + 1)) + '</td><td><b>' + esc(x.titre) + '</b>' + (x.eq ? '<small>' + esc(x.eq) + '</small>' : '') + '<em>' + esc(texteDescription(x, 30)) + '</em></td><td class="va-d">' + esc(x.dose) + '</td><td class="va-c"><i></i><i></i><i></i></td></tr>';
