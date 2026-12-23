@@ -4,7 +4,7 @@
           6. Séance : lecture des doses, construction des étapes, réglage, lecteur, sons  7. Navigation */
 (function () {
   'use strict';
-  var VERSION_APP = '20261222-1911-44b1e44a';   // remplacé à chaque publication par outils/publier-iphone.sh
+  var VERSION_APP = '20261223-0943-9cd1a914';   // remplacé à chaque publication par outils/publier-iphone.sh
 
   var D = window.FICHES;
   var $ = function (id) { return document.getElementById(id); };
@@ -971,27 +971,40 @@
     { id: 'course', nom: 'Courir mieux', fiches: ['renfo-coureur', 'gainage-coureur', 'corps-cardio', 'echauffement-cardio', 'hanches', 'retour-calme', 'etirements-jambes'] },
     { id: 'forme', nom: 'Rester en forme', fiches: ['express', 'relax-energie', 'corps-fullbody', 'corps-cardio', 'abdos-circuit', 'echauffement-renfo', 'global', 'retour-calme'] },
     { id: 'souple', nom: 'Gagner en souplesse', fiches: ['etirements-dos', 'hanches', 'global', 'etirements-jambes', 'bureau', 'retour-calme'] },
-    { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'relax-presence', 'relax-coherence', 'relax-corps', 'respirer-dormir', 'coucher', 'respiration'] },
+    { id: 'detente', nom: 'Me détendre, mieux dormir', fiches: ['stress', 'relax-presence', 'relax-coherence', 'relax-corps', 'relax-enfant', 'respirer-dormir', 'coucher', 'respiration'] },
     { id: 'apnee', nom: 'Apnée et souffle', fiches: ['apnee', 'souffle-sport', 'respiration', 'hanches'] },
     { id: 'soin', nom: 'Soigner une tendinite', fiches: ['epaule', 'poignet', 'soin-dos', 'soin-nuque', 'soin-genou', 'soin-rotule', 'soin-cheville'], aucune: true, soin: true, aide: 'Choisis la zone à soigner : seules les fiches cochées seront programmées.' },
     { id: 'perso', nom: 'Je choisis mes fiches', fiches: null, aucune: true, aide: 'Coche toutes les fiches que tu veux voir tourner dans ton planning.' }
   ];
   function objectif(id) { return OBJECTIFS.filter(function (o) { return o.id === id; })[0]; }
   function fichesObjectif(o) { return (o.fiches || Object.keys(D.fiches)).filter(visible); }
-  var assist = { obj: ['forme'], fiches: {}, jours: [0, 2, 4], semaines: 4, douce: true, soinFreq: 'jour', mode: 'remplacer' };
+  var assist = { obj: [], fiches: {}, jours: [0, 2, 4], semaines: 4, douce: true, soinFreq: 'jour', mode: 'remplacer', rappel: { actif: false, heure: '18:00' }, etape: 0, perso: false };
   var dlgAssist = $('assistant');
   function cocherDefaut(id) { var o = objectif(id); assist.fiches[id] = o.aucune ? [] : fichesObjectif(o).slice(); }
   function ouvrirAssistant() {
     var p = lirePlan().plan.obj;
     if (p) { assist = JSON.parse(JSON.stringify(p)); assist.mode = 'remplacer'; }
-    OBJECTIFS.forEach(function (o) { if (!assist.fiches || !assist.fiches[o.id]) { assist.fiches = assist.fiches || {}; cocherDefaut(o.id); } });
+    assist.rappel = assist.rappel || { actif: false, heure: '18:00' };
+    assist.fiches = assist.fiches || {};
+    if (!assist.obj || !assist.obj.length) assist.obj = [];
+    OBJECTIFS.forEach(function (o) { if (!assist.fiches[o.id]) cocherDefaut(o.id); });
+    assist.etape = 0; assist.perso = false;
     dessinerAssistant(); dlgAssist.showModal();
   }
-  function assistValide() {
-    var soin = assist.obj.some(function (i) { return objectif(i).soin; });
-    return assist.obj.length > 0 && assist.obj.every(function (i) { return assist.fiches[i].length; }) &&
-      (assist.jours.length > 0 || (soin && assist.soinFreq !== 'train'));
+  function aSoinAssist() { return assist.obj.some(function (i) { return objectif(i).soin; }); }
+  // Les étapes : une question par écran. « Les fiches » n'apparaît que si c'est nécessaire (soins, choix libre) ou demandé.
+  function etapesAssist() {
+    var l = ['obj'];
+    if (assist.perso || assist.obj.some(function (i) { return objectif(i).aucune; })) l.push('fiches');
+    return l.concat(['jours', 'duree', 'douce', 'rappel', 'recap']);
   }
+  function etapeValide(e) {
+    if (e === 'obj') return assist.obj.length > 0;
+    if (e === 'fiches') return assist.obj.every(function (i) { return assist.fiches[i].length; });
+    if (e === 'jours') return assist.jours.length > 0 || (aSoinAssist() && assist.soinFreq !== 'train');
+    return true;
+  }
+  function assistValide() { return etapesAssist().every(etapeValide); }
   function genererPlan(a, debut) {   // → { 'AAAA-MM-JJ': [fiche, …] }
     var fin = ajouterJours(debut, a.semaines * 7), out = {};
     var rot = [], soins = [];
@@ -1020,42 +1033,74 @@
   function resumeObjectifs() {
     return assist.obj.map(function (i) { var o = objectif(i); return o.nom + ' (' + assist.fiches[i].map(function (f) { return D.fiches[f].nom; }).join(', ') + ')'; }).join(' · ');
   }
+  function choix(attrs, texte, actif, aide) {
+    return '<button type="button" class="choix" ' + attrs + ' aria-pressed="' + actif + '"><span class="choix-coche" aria-hidden="true"></span><span><b>' + texte + '</b>' + (aide ? '<small>' + aide + '</small>' : '') + '</span></button>';
+  }
+  var AIDE_OBJ = { muscle: 'Pectoraux, dos, jambes, bras… avec ou sans matériel', course: 'Renfo, gainage, étirements du coureur', forme: 'Un peu de tout, simple et régulier', souple: 'Étirements et mobilité', detente: 'Respiration, relaxation, sommeil', apnee: 'Souffle et capacité respiratoire', soin: 'Rééducation douce, zone par zone', perso: 'Tu composes toi-même' };
   function dessinerAssistant() {
     var s = lirePlan(), existe = Object.keys(s.plan.seances).some(function (d) { return d >= jour() && s.plan.seances[d].some(function (x) { return !x.fait; }); });
-    var h = '<div class="f-corps rg"><div class="f-haut"><span class="f-ou">Planning automatique</span><button type="button" class="f-fermer" data-a="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
-      '<h2 class="f-titre">Mon objectif du moment</h2>' +
-      '<div class="rg-bloc"><div class="rg-lab">1 · Objectifs (un ou plusieurs)</div><div class="chips2">' + OBJECTIFS.map(function (o) {
-        return '<button type="button" class="chip2" data-a="obj" data-id="' + o.id + '" aria-pressed="' + (assist.obj.indexOf(o.id) >= 0) + '">' + o.nom + '</button>';
-      }).join('') + '</div></div>';
-    assist.obj.forEach(function (id) {
-      var o = objectif(id), liste = fichesObjectif(o), n = assist.fiches[id].length;
-      h += '<div class="rg-bloc sous"><div class="rg-lab">' + esc(o.nom) + ' · fiches <button type="button" class="lien" data-a="tout" data-id="' + id + '">tout</button> · <button type="button" class="lien" data-a="aucune" data-id="' + id + '">aucune</button></div>' +
-        (o.aide && !n ? '<p class="alerte">' + o.aide + '</p>' : '') + '<div class="chips2">' + liste.map(function (f) {
-          return '<button type="button" class="chip2 petit" data-cat="' + D.fiches[f].categorie + '" data-a="fic" data-id="' + id + '" data-f="' + f + '" aria-pressed="' + (assist.fiches[id].indexOf(f) >= 0) + '">' + esc(D.fiches[f].nom) + '</button>';
-        }).join('') + '</div></div>';
-    });
-    var aSoin = assist.obj.some(function (i) { return objectif(i).soin; });
-    h += '<div class="rg-bloc"><div class="rg-lab">2 · Jours d\'entraînement</div><div class="chips2">' + JOURS_C.map(function (j, i) {
-      return '<button type="button" class="chip2" data-a="jour" data-i="' + i + '" aria-pressed="' + (assist.jours.indexOf(i) >= 0) + '">' + j + '</button>';
-    }).join('') + '</div></div>';
-    if (aSoin) h += '<div class="rg-bloc"><div class="rg-lab">Soins (tendinite)</div><div class="seg">' +
-      '<button type="button" data-a="soinfreq" data-v="jour" aria-pressed="' + (assist.soinFreq === 'jour') + '"><b>Chaque jour</b></button>' +
-      '<button type="button" data-a="soinfreq" data-v="train" aria-pressed="' + (assist.soinFreq === 'train') + '"><b>Les jours d\'entraînement</b></button></div></div>';
-    h += '<div class="rg-bloc"><div class="rg-lab">3 · Durée</div><div class="seg">' + [2, 4, 8, 12].map(function (n) {
-      return '<button type="button" data-a="sem" data-n="' + n + '" aria-pressed="' + (assist.semaines === n) + '"><b>' + n + ' semaines</b></button>';
-    }).join('') + '</div></div>' +
-      '<div class="bascules"><label class="bascule"><input type="checkbox" data-a="douce"' + (assist.douce ? ' checked' : '') + '><span class="b-ui" aria-hidden="true"></span><span><b>Routines douces les autres jours</b><small>réveil, étirements, respiration : 5 à 10 minutes</small></span></label></div>';
-    if (existe) h += '<div class="rg-bloc"><div class="rg-lab">Mon planning actuel</div><div class="seg">' +
-      '<button type="button" data-a="mode" data-v="remplacer" aria-pressed="' + (assist.mode === 'remplacer') + '"><b>Le remplacer</b><small>efface les séances à venir</small></button>' +
-      '<button type="button" data-a="mode" data-v="ajouter" aria-pressed="' + (assist.mode === 'ajouter') + '"><b>L\'ajouter par-dessus</b><small>garde tout, ajoute</small></button></div></div>';
-    if (assistValide()) {
-      var apercu = genererPlan(assist, new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())), k = 0;
+    var et = etapesAssist(); if (assist.etape >= et.length) assist.etape = et.length - 1;
+    var cur = et[assist.etape], dernier = assist.etape === et.length - 1;
+    var h = '<div class="f-corps rg"><div class="f-haut"><span class="f-ou">Créer mon planning · étape ' + (assist.etape + 1) + ' sur ' + et.length + '</span><button type="button" class="f-fermer" data-a="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
+      '<div class="etape-barre" aria-hidden="true"><i style="width:' + Math.round((assist.etape + 1) / et.length * 100) + '%"></i></div>';
+    if (cur === 'obj') {
+      h += '<h2 class="f-titre">Quel est ton objectif du moment ?</h2><p class="note">Choisis-en un ou plusieurs.</p><div class="choix-liste">' +
+        OBJECTIFS.map(function (o) { return choix('data-a="obj" data-id="' + o.id + '"', o.nom, assist.obj.indexOf(o.id) >= 0, AIDE_OBJ[o.id]); }).join('') + '</div>';
+    } else if (cur === 'fiches') {
+      h += '<h2 class="f-titre">Quelles fiches veux-tu faire ?</h2><p class="note">Touche pour cocher ou décocher.</p>';
+      assist.obj.forEach(function (id) {
+        var o = objectif(id), liste = fichesObjectif(o), n = assist.fiches[id].length;
+        h += '<div class="rg-bloc sous"><div class="rg-lab">' + esc(o.nom) + ' <button type="button" class="lien" data-a="tout" data-id="' + id + '">tout</button> · <button type="button" class="lien" data-a="aucune" data-id="' + id + '">aucune</button></div>' +
+          (o.aide && !n ? '<p class="alerte">' + o.aide + '</p>' : '') + '<div class="chips2">' + liste.map(function (f) {
+            return '<button type="button" class="chip2 petit" data-cat="' + D.fiches[f].categorie + '" data-a="fic" data-id="' + id + '" data-f="' + f + '" aria-pressed="' + (assist.fiches[id].indexOf(f) >= 0) + '">' + esc(D.fiches[f].nom) + '</button>';
+          }).join('') + '</div></div>';
+      });
+    } else if (cur === 'jours') {
+      h += '<h2 class="f-titre">Quels jours t\'entraînes-tu ?</h2><p class="note">Touche les jours de la semaine.</p><div class="chips2">' + JOURS_C.map(function (j, i) {
+        return '<button type="button" class="chip2" data-a="jour" data-i="' + i + '" aria-pressed="' + (assist.jours.indexOf(i) >= 0) + '">' + j + '</button>';
+      }).join('') + '</div>';
+      if (aSoinAssist()) h += '<div class="rg-bloc"><div class="rg-lab">Et pour les soins (tendinite) ?</div><div class="choix-liste">' +
+        choix('data-a="soinfreq" data-v="jour"', 'Chaque jour', assist.soinFreq === 'jour', 'la régularité compte plus que l\'intensité') +
+        choix('data-a="soinfreq" data-v="train"', 'Seulement les jours d\'entraînement', assist.soinFreq === 'train') + '</div></div>';
+    } else if (cur === 'duree') {
+      h += '<h2 class="f-titre">Pour combien de temps ?</h2><div class="choix-liste">' + [[2, '2 semaines', 'pour essayer'], [4, '4 semaines', 'un bon début'], [8, '8 semaines', 'pour voir des progrès'], [12, '12 semaines', 'un vrai programme']].map(function (x) {
+        return choix('data-a="sem" data-n="' + x[0] + '"', x[1], assist.semaines === x[0], x[2]);
+      }).join('') + '</div>';
+    } else if (cur === 'douce') {
+      h += '<h2 class="f-titre">Des routines douces les jours de repos ?</h2><div class="choix-liste">' +
+        choix('data-a="douce" data-v="1"', 'Oui', assist.douce, 'réveil, étirements, respiration : 5 à 10 minutes, un jour sur deux') +
+        choix('data-a="douce" data-v="0"', 'Non, vrai repos', !assist.douce) + '</div>';
+    } else if (cur === 'rappel') {
+      h += '<h2 class="f-titre">Un rappel avant chaque séance ?</h2><div class="choix-liste">' +
+        choix('data-a="rap" data-v="0"', 'Non merci', !assist.rappel.actif) +
+        choix('data-a="rap" data-v="1"', 'Oui, me rappeler à cette heure', assist.rappel.actif, 'une notification de ton calendrier, même quand l\'app est fermée') + '</div>' +
+        (assist.rappel.actif ? '<label class="heure-rappel">Heure du rappel <input type="time" id="rappel-heure" value="' + assist.rappel.heure + '"></label><p class="note">À la fin, on ajoute tes séances à l\'agenda de ton téléphone ou de ton ordinateur (un toucher).</p>' : '');
+    } else {
+      var nbF = 0; assist.obj.forEach(function (i) { nbF += assist.fiches[i].length; });
+      var lignes = [
+        ['obj', 'Objectif', assist.obj.map(function (i) { return objectif(i).nom; }).join(', ')],
+        ['fiches', 'Fiches', pluriel(nbF, 'fiche')],
+        ['jours', 'Jours', assist.jours.length ? assist.jours.slice().sort().map(function (i) { return JOURS_C[i]; }).join(' · ') + (aSoinAssist() ? ' (soins : ' + (assist.soinFreq === 'jour' ? 'chaque jour' : 'jours d\'entraînement') + ')' : '') : 'soins chaque jour'],
+        ['duree', 'Durée', assist.semaines + ' semaines'],
+        ['douce', 'Jours de repos', assist.douce ? 'routines douces' : 'repos complet'],
+        ['rappel', 'Rappel', assist.rappel.actif ? 'à ' + assist.rappel.heure : 'aucun']
+      ];
+      h += '<h2 class="f-titre">Voilà ton planning</h2><div class="recap">' + lignes.map(function (l) {
+        return '<div><span>' + l[1] + '</span><b>' + esc(l[2]) + '</b><button type="button" class="lien" data-a="aller" data-e="' + l[0] + '">modifier</button></div>';
+      }).join('') + '</div>';
+      if (assist.obj.length && !assist.perso && !assist.obj.some(function (i) { return objectif(i).aucune; })) h += '<p class="note">Les fiches sont choisies pour toi. <button type="button" class="lien" data-a="perso">Je veux choisir mes fiches</button></p>';
+      if (existe) h += '<div class="rg-bloc"><div class="rg-lab">Ton planning actuel</div><div class="choix-liste">' +
+        choix('data-a="mode" data-v="remplacer"', 'Le remplacer', assist.mode === 'remplacer', 'efface les séances à venir') +
+        choix('data-a="mode" data-v="ajouter"', 'L\'ajouter par-dessus', assist.mode === 'ajouter', 'garde tout et ajoute') + '</div></div>';
+      var apercu = genererPlan(assist, new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()));
       h += '<div class="rg-bloc"><div class="rg-lab">Aperçu des 7 premiers jours</div><div class="apercu">' + Object.keys(apercu).sort().slice(0, 7).map(function (d) {
         var dd = dp(d); return '<div><b>' + JOURS_C[(dd.getDay() + 6) % 7] + ' ' + dd.getDate() + '</b><span>' + (apercu[d].length ? apercu[d].map(function (f) { return esc(D.fiches[f].nom); }).join(' + ') : 'repos') + '</span></div>';
       }).join('') + '</div></div>';
     }
-    h += '<button type="button" class="btn plein" data-a="go"' + (assistValide() ? '' : ' disabled') + '>' + ICO.plan + ' Construire mon planning</button></div>';
-    var y = dlgAssist.scrollTop; dlgAssist.innerHTML = h; dlgAssist.scrollTop = y;
+    h += '<div class="etape-pied">' + (assist.etape > 0 ? '<button type="button" class="btn" data-a="prec">Retour</button>' : '') +
+      (dernier ? '<button type="button" class="btn plein" data-a="go"' + (assistValide() ? '' : ' disabled') + '>' + ICO.plan + ' Construire mon planning</button>' :
+        '<button type="button" class="btn plein" data-a="suiv"' + (etapeValide(cur) ? '' : ' disabled') + '>Suivant</button>') + '</div></div>';
+    var y = dlgAssist.scrollTop; dlgAssist.innerHTML = h; dlgAssist.scrollTop = assist.neuf ? 0 : y; assist.neuf = false;
   }
   function construirePlanning(a) {
     var s = lirePlan(), pl = s.plan.seances, auj = new Date(), debut = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate());
@@ -1094,10 +1139,68 @@
     else if (a === 'sem') assist.semaines = +b.dataset.n;
     else if (a === 'soinfreq') assist.soinFreq = b.dataset.v;
     else if (a === 'mode') assist.mode = b.dataset.v;
-    else if (a === 'go') { if (!assistValide()) return; construirePlanning(assist); dlgAssist.close(); planVue.mois = null; planVue.sel = null; if (location.hash === '#/planning') route(); else location.hash = '#/planning'; return; }
+    else if (a === 'douce') assist.douce = b.dataset.v === '1';
+    else if (a === 'rap') assist.rappel.actif = b.dataset.v === '1';
+    else if (a === 'suiv') { if (etapeValide(etapesAssist()[assist.etape])) { assist.etape++; assist.neuf = true; } }
+    else if (a === 'prec') { assist.etape = Math.max(0, assist.etape - 1); assist.neuf = true; }
+    else if (a === 'perso') { assist.perso = true; assist.etape = etapesAssist().indexOf('fiches'); assist.neuf = true; }
+    else if (a === 'aller') { assist.etape = Math.max(0, etapesAssist().indexOf(b.dataset.e)); assist.neuf = true; }
+    else if (a === 'go') { if (!assistValide()) return; construirePlanning(assist); dlgAssist.close(); planVue.mois = null; planVue.sel = null; if (location.hash === '#/planning') route(); else location.hash = '#/planning';
+      if (assist.rappel.actif) setTimeout(function () { ouvrirRappel(true); }, 400); return; }
     dessinerAssistant();
   });
-  dlgAssist.addEventListener('change', function (e) { if (e.target.dataset.a === 'douce') { assist.douce = e.target.checked; dessinerAssistant(); } });
+  dlgAssist.addEventListener('change', function (e) { if (e.target.id === 'rappel-heure' && /^\d{2}:\d{2}$/.test(e.target.value)) assist.rappel.heure = e.target.value; });
+
+  // ---------- 6g-bis. Rappels de séance : fichier agenda (.ics) avec alarme ----------
+  // Une appli web ne peut pas programmer de notification quand elle est fermée (il faudrait un service payant).
+  // On ajoute donc les séances à l'agenda de l'appareil (iPhone, Android, Mac, PC) : l'alarme de l'agenda est la notification.
+  var dlgRappel = $('rappel');
+  function icsTexte(t) { return String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+  function genererIcs(heure) {
+    var pl = lirePlan().plan.seances, auj = jour(), hm = heure.split(':'), n = 0;
+    var maintenant = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Feel Good//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Feel Good'];
+    Object.keys(pl).sort().forEach(function (d) {
+      if (d < auj) return;
+      var l = pl[d].filter(function (x) { return !x.fait && D.fiches[x.f]; }); if (!l.length) return;
+      var noms = l.map(function (x) { return D.fiches[x.f].nom; }).join(' + '), j = d.replace(/-/g, '');
+      var fin = String((+hm[0] * 60 + +hm[1] + 45) % 1440), fh = ('0' + Math.floor(fin / 60)).slice(-2) + ('0' + fin % 60).slice(-2);
+      L.push('BEGIN:VEVENT', 'UID:fg-' + j + '@feelgood', 'DTSTAMP:' + maintenant, 'DTSTART:' + j + 'T' + hm[0] + hm[1] + '00', 'DTEND:' + j + 'T' + fh + '00',
+        'SUMMARY:' + icsTexte('Séance Feel Good : ' + noms), 'DESCRIPTION:' + icsTexte('Ouvre Feel Good : ' + noms),
+        'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsTexte('Séance : ' + noms), 'END:VALARM', 'END:VEVENT');
+      n++;
+    });
+    L.push('END:VCALENDAR');
+    return { texte: L.join('\r\n') + '\r\n', n: n };
+  }
+  function ouvrirRappel(apresCreation) {
+    var p = lirePlan().plan.rappelHeure || (assist.rappel && assist.rappel.heure) || '18:00';
+    dessinerRappel(p, apresCreation); if (!dlgRappel.open) dlgRappel.showModal();
+  }
+  function dessinerRappel(heure, apres, msg) {
+    dlgRappel.innerHTML = '<div class="f-corps rg"><div class="f-haut"><span class="f-ou">Rappels de séance</span><button type="button" class="f-fermer" data-r="fermer" aria-label="Fermer">' + ICO.x + '</button></div>' +
+      '<h2 class="f-titre">' + (apres ? 'Ton planning est prêt' : 'Être prévenu avant chaque séance') + '</h2>' +
+      '<p class="note">' + (apres ? 'Veux-tu être prévenu ? ' : '') + 'On ajoute tes séances à venir à l\'agenda de cet appareil : à l\'heure choisie, une <b>notification</b> te rappelle la séance, même si l\'app est fermée.</p>' +
+      '<label class="heure-rappel">Heure du rappel <input type="time" id="rappel-h" value="' + heure + '"></label>' +
+      '<button type="button" class="btn plein" data-r="ics">' + ICO.plan + ' Ajouter à mon agenda</button>' +
+      (msg ? '<p class="note"><b>' + esc(msg) + '</b></p>' : '') +
+      '<p class="note">Sur iPhone : ouvre le fichier reçu, puis « Tout ajouter ». Sur Android : ouvre le fichier avec ton agenda. Sur Mac, l\'agenda s\'ouvre tout seul. Si tu changes ton planning, refais cette étape : les séances déjà ajoutées se mettent à jour, mais celles supprimées restent à effacer à la main dans l\'agenda.</p>' +
+      '<button type="button" class="btn" data-r="fermer">' + (apres ? 'Plus tard' : 'Fermer') + '</button></div>';
+  }
+  dlgRappel.addEventListener('click', function (e) {
+    if (e.target === dlgRappel) { dlgRappel.close(); return; }
+    var b = e.target.closest('[data-r]'); if (!b) return;
+    if (b.dataset.r === 'fermer') { dlgRappel.close(); return; }
+    var h = ($('rappel-h').value || '18:00'), r = genererIcs(h);
+    var st = lireStore(); st.plan = st.plan || {}; st.plan.rappelHeure = h; ecrireStore(st, true);
+    if (!r.n) { dessinerRappel(h, false, 'Aucune séance à venir dans ton planning.'); return; }
+    if (pont && pont.ics) pont.ics.postMessage(r.texte);
+    else {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.texte], { type: 'text/calendar' }));
+      a.download = 'Feel-Good-seances.ics'; document.body.appendChild(a); a.click(); a.remove();
+    }
+    dessinerRappel(h, false, r.n + ' séance' + (r.n > 1 ? 's' : '') + ' envoyée' + (r.n > 1 ? 's' : '') + ' vers ton agenda.');
+  });
 
   // ---------- 6h. Menu, recherche, impression sur une feuille recto verso ----------
   var dlgMenu = $('menu'), dlgRech = $('recherche');
@@ -1273,6 +1376,7 @@
   function actionPlanning(b) {
     var a = b.dataset.pl;
     if (a === 'assistant') { ouvrirAssistant(); return; }
+    if (a === 'rappels') { ouvrirRappel(false); return; }
     if (a === 'suppr') planVue.suppr = true;
     else if (a === 'annuler') planVue.suppr = false;
     else if (a === 'supprAvenir' || a === 'supprTout') { supprimerPlanning(a === 'supprTout'); planVue.suppr = false; }
@@ -1452,7 +1556,8 @@
         'Voix, volume, bips et vitesse se règlent dans <b>Menu, Son et voix</b>. Si tu n\'entends rien, vérifie le son de l\'appareil.']),
       tutoSlide('#A58BFF', TICO.plan, 'Ton planning', [
         'Onglet <b>Planning</b> : le calendrier du mois. Touche un jour pour y ajouter une séance.',
-        '<b>« Créer mon planning »</b> compose ton programme selon ton objectif et ton rythme ; tu peux ensuite le modifier jour par jour.',
+        '<b>« Créer mon planning »</b> te pose quelques questions, une par écran : ton objectif, tes jours d\'entraînement, la durée. Le planning se construit tout seul, et tu peux ensuite le modifier jour par jour.',
+        '<b>Un rappel ?</b> Les séances sont ajoutées à l\'agenda de ton téléphone ou de ton ordinateur : à l\'heure choisie, une notification te prévient (bouton <b>« Rappels de séance »</b> du planning).',
         'Une séance guidée terminée se <b>coche toute seule</b> dans le planning.']),
       tutoSlide('#2EE07A', TICO.pdf, 'Matériel et PDF', [
         'Pas de matériel à la maison ? Désactive <b>« J\'ai du matériel »</b> dans le menu : il ne reste que les fiches sans matériel.',

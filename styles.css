@@ -574,3 +574,20 @@ dialog.menu::backdrop{background:rgba(11,26,74,.35)}
 .tuto-pied{display:flex;gap:10px}
 .tuto-pied .btn{flex:1}
 .tuto-pied .btn[hidden]{display:none}
+
+/* Assistant de planning : une question par écran */
+.etape-barre{height:6px;border-radius:3px;background:var(--pale-2);overflow:hidden}
+.etape-barre i{display:block;height:100%;background:var(--nuit);border-radius:3px;transition:width .25s}
+.choix-liste{display:flex;flex-direction:column;gap:8px}
+.choix{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border-radius:14px;border:2px solid var(--trait-gris);background:#fff;text-align:left;cursor:pointer}
+.choix b{display:block;font-size:16px}.choix small{display:block;font-size:13px;color:var(--gris);margin-top:2px;font-weight:500}
+.choix-coche{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--trait-gris);background:#fff}
+.choix[aria-pressed="true"]{border-color:var(--nuit);background:var(--pale)}
+.choix[aria-pressed="true"] .choix-coche{background:var(--nuit) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5L10.5 17L18 8' fill='none' stroke='%23FFC400' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat;border-color:var(--nuit)}
+.etape-pied{display:flex;gap:10px;position:sticky;bottom:0;padding-top:8px;background:linear-gradient(to top,#fff 70%,transparent)}
+.etape-pied .btn{flex:1}.etape-pied .btn:first-child:not(:last-child){flex:0 0 auto}
+.recap{display:flex;flex-direction:column;gap:6px}
+.recap div{display:flex;align-items:baseline;gap:10px;background:#F4F6FD;border-radius:10px;padding:8px 12px;font-size:14px}
+.recap span{flex:none;width:92px;color:var(--gris)}.recap b{flex:1;min-width:0}
+.heure-rappel{display:flex;align-items:center;gap:12px;font-weight:700}
+.heure-rappel input{height:44px;border:2px solid var(--trait-gris);border-radius:10px;padding:0 10px;font:inherit}
