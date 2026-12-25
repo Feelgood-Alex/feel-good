@@ -4,7 +4,7 @@
           6. Séance : lecture des doses, construction des étapes, réglage, lecteur, sons  7. Navigation */
 (function () {
   'use strict';
-  var VERSION_APP = '20261223-0949-a66b74c2';   // remplacé à chaque publication par outils/publier-iphone.sh
+  var VERSION_APP = '20261225-1916-b39773db';   // remplacé à chaque publication par outils/publier-iphone.sh
 
   var D = window.FICHES;
   var $ = function (id) { return document.getElementById(id); };
